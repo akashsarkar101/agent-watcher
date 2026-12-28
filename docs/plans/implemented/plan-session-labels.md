@@ -30,7 +30,7 @@ No change to `Session` / `RecentSession` — label membership lives in the store
 
 Mirror the pinned-sessions pattern. Add:
 
-- Constants: `LABELS_STORAGE_KEY = 'agents-observe-labels'`, `LABEL_MEMBERSHIP_STORAGE_KEY = 'agents-observe-label-memberships'`.
+- Constants: `LABELS_STORAGE_KEY = 'agent-watcher-labels'`, `LABEL_MEMBERSHIP_STORAGE_KEY = 'agent-watcher-label-memberships'`.
 - Loader helpers: `loadLabels(): Label[]`, `loadLabelMemberships(): Map<string, Set<string>>`, and matching `saveLabels` / `saveLabelMemberships`. Serialize memberships as `Record<string, string[]>`.
 - State slice on `UIState`:
   ```ts

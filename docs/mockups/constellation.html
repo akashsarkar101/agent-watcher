@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Agents Observe — Constellation mockup v2</title>
+<title>AgentWatcher — Constellation mockup v2</title>
 <style>
   :root {
     --bg: oklch(0.145 0 0); --bg-2: oklch(0.18 0.005 250);
@@ -154,7 +154,7 @@
 </head>
 <body>
   <header>
-    <h1>Agents Observe</h1>
+    <h1>AgentWatcher</h1>
     <span class="sub">Live Constellation — <span id="active-count">…</span> active ·
       <span id="attn-count">…</span> need attention · <span id="sess-count">…</span> sessions</span>
   </header>
@@ -251,7 +251,7 @@ function buildData(mode){
   seed=42;
   const nP = mode==="stress"?5:3;
   const nS = mode==="stress"?50:9;
-  const projNames=["agents-observe","crowdlift-api","infra-scripts","web-client","ml-pipeline"];
+  const projNames=["agent-watcher","crowdlift-api","infra-scripts","web-client","ml-pipeline"];
   const projects=[];
   for(let i=0;i<nP;i++){ const a=i*2*Math.PI/nP - Math.PI/2;
     const rx=mode==="stress"?470:360, ry=mode==="stress"?300:230;

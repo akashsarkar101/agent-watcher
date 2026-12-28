@@ -14,6 +14,7 @@ function toSession(r: RecentSession): Session {
     projectSlug: r.projectSlug ?? undefined,
     projectName: r.projectName ?? undefined,
     transcriptPath: r.transcriptPath ?? null,
+    startCwd: r.startCwd ?? null,
     slug: r.slug,
     status: r.status,
     startedAt: r.startedAt,

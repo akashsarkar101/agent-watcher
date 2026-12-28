@@ -1,10 +1,10 @@
-name: agents-observe
+name: agent-watcher
 version: "0.1.0"
-description: "Fire-and-forget observability — ships every Hermes hook payload to an agents-observe HTTP backend. Pure observation; never mutates payloads, never blocks the agent. Enable with `hermes plugins enable agents-observe`; configure with HERMES_AGENTS_OBSERVE_URL."
+description: "Fire-and-forget observability — ships every Hermes hook payload to an agent-watcher HTTP backend. Pure observation; never mutates payloads, never blocks the agent. Enable with `hermes plugins enable agent-watcher`; configure with HERMES_AGENT_WATCHER_URL."
 author: simple10
 kind: standalone
 requires_env:
-  - HERMES_AGENTS_OBSERVE_URL
+  - HERMES_AGENT_WATCHER_URL
 provides_hooks:
   - pre_tool_call
   - post_tool_call

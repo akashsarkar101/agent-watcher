@@ -1,6 +1,6 @@
 # Development Guide
 
-Detailed reference for developing agents-observe locally. For quick start, see [AGENTS.md](../AGENTS.md).
+Detailed reference for developing agent-watcher locally. For quick start, see [AGENTS.md](../AGENTS.md).
 
 ## Architecture
 
@@ -71,8 +71,8 @@ When using git worktrees for parallel development, each worktree needs its own p
 Create a `.env` in the worktree root:
 
 ```bash
-AGENTS_OBSERVE_SERVER_PORT=4982
-AGENTS_OBSERVE_DEV_CLIENT_PORT=5179
+AGENT_WATCHER_SERVER_PORT=4982
+AGENT_WATCHER_DEV_CLIENT_PORT=5179
 ```
 
 Pick any unused ports — don't collide with the main checkout (4981/5174) or other worktrees. The `.env` is gitignored. The justfile loads it automatically.

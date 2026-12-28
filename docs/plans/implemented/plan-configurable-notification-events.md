@@ -24,7 +24,7 @@ into any agent lib yet).
 - `hooks/scripts/lib/config.mjs`
   - Parse the env var, preserving the unset vs empty distinction:
     ```js
-    const rawNotif = process.env.AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS
+    const rawNotif = process.env.AGENT_WATCHER_NOTIFICATION_ON_EVENTS
     const notificationOnEvents =
       rawNotif === undefined
         ? undefined
@@ -123,44 +123,44 @@ Header explaining the doc is the authoritative source and that README / DEVELOPM
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AGENTS_OBSERVE_AGENT_CLASS` | `claude-code` | Which agent class the CLI dispatches through (`claude-code`, `codex`, anything else → `unknown` fallback). |
-| `AGENTS_OBSERVE_PROJECT_SLUG` | *(unset)* | Override the project slug the CLI reports on each event. |
-| `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` | *(unset — defaults to `Notification`)* | Comma-separated list of hook events that trigger a notification bell. Empty string disables all bells. See [spec-configurable-notification-events.md](./plans/spec-configurable-notification-events.md). |
-| `AGENTS_OBSERVE_ALLOW_LOCAL_CALLBACKS` | `all` | Comma-separated allowlist of server-initiated callbacks the CLI will execute. `all` permits every known handler. |
-| `AGENTS_OBSERVE_API_BASE_URL` | *(unset — derived from `AGENTS_OBSERVE_SERVER_PORT`)* | Full URL of the server API (e.g. `http://remote:4981/api`). Overrides the auto-started local Docker server. |
-| `AGENTS_OBSERVE_LOG_LEVEL` | `warn` | CLI log level: `error`, `warn`, `info`, `debug`, `trace`. |
-| `AGENTS_OBSERVE_LOGS_DIR` | `<data root>/logs` | Directory where the CLI writes logs. |
-| `AGENTS_OBSERVE_HOOK_STARTUP_TIMEOUT` | `30000` | Ms the `hook-autostart` command waits for the server to become healthy after starting it. |
-| `AGENTS_OBSERVE_LOCAL_DATA_ROOT` | *(plugin-specific fallback)* | Root directory for data + logs when not running as a plugin. |
-| `AGENTS_OBSERVE_DATA_DIR` | `<data root>/data` | Directory for the SQLite DB and related files. |
+| `AGENT_WATCHER_AGENT_CLASS` | `claude-code` | Which agent class the CLI dispatches through (`claude-code`, `codex`, anything else → `unknown` fallback). |
+| `AGENT_WATCHER_PROJECT_SLUG` | *(unset)* | Override the project slug the CLI reports on each event. |
+| `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` | *(unset — defaults to `Notification`)* | Comma-separated list of hook events that trigger a notification bell. Empty string disables all bells. See [spec-configurable-notification-events.md](./plans/spec-configurable-notification-events.md). |
+| `AGENT_WATCHER_ALLOW_LOCAL_CALLBACKS` | `all` | Comma-separated allowlist of server-initiated callbacks the CLI will execute. `all` permits every known handler. |
+| `AGENT_WATCHER_API_BASE_URL` | *(unset — derived from `AGENT_WATCHER_SERVER_PORT`)* | Full URL of the server API (e.g. `http://remote:4981/api`). Overrides the auto-started local Docker server. |
+| `AGENT_WATCHER_LOG_LEVEL` | `warn` | CLI log level: `error`, `warn`, `info`, `debug`, `trace`. |
+| `AGENT_WATCHER_LOGS_DIR` | `<data root>/logs` | Directory where the CLI writes logs. |
+| `AGENT_WATCHER_HOOK_STARTUP_TIMEOUT` | `30000` | Ms the `hook-autostart` command waits for the server to become healthy after starting it. |
+| `AGENT_WATCHER_LOCAL_DATA_ROOT` | *(plugin-specific fallback)* | Root directory for data + logs when not running as a plugin. |
+| `AGENT_WATCHER_DATA_DIR` | `<data root>/data` | Directory for the SQLite DB and related files. |
 
 ##### Table 2 — Server runtime (read by the API server)
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AGENTS_OBSERVE_SERVER_PORT` | `4981` | HTTP + WebSocket port the server listens on. |
-| `AGENTS_OBSERVE_DB_PATH` | derived | Absolute path to the SQLite DB file. In Docker this is `/data/observe.db`; locally it's computed from `AGENTS_OBSERVE_DATA_DIR`. |
-| `AGENTS_OBSERVE_STORAGE_ADAPTER` | `sqlite` | Storage backend. Only `sqlite` is supported today. |
-| `AGENTS_OBSERVE_CLIENT_DIST_PATH` | derived | Path to the built React client (`app/client/dist`). Unused in dev runtime (Vite serves the client). |
-| `AGENTS_OBSERVE_ALLOW_DB_RESET` | `backup` | Admin reset policy: `allow` (wipe without backup), `backup` (snapshot the DB then wipe), `deny` (refuse). |
-| `AGENTS_OBSERVE_SHUTDOWN_DELAY_MS` | `30000` | Ms with no connected clients before the server auto-shuts down. Set to `0` or negative to disable auto-shutdown. |
-| `AGENTS_OBSERVE_LOG_LEVEL` | `debug` | Server log level. Same values as the CLI variable. |
+| `AGENT_WATCHER_SERVER_PORT` | `4981` | HTTP + WebSocket port the server listens on. |
+| `AGENT_WATCHER_DB_PATH` | derived | Absolute path to the SQLite DB file. In Docker this is `/data/observe.db`; locally it's computed from `AGENT_WATCHER_DATA_DIR`. |
+| `AGENT_WATCHER_STORAGE_ADAPTER` | `sqlite` | Storage backend. Only `sqlite` is supported today. |
+| `AGENT_WATCHER_CLIENT_DIST_PATH` | derived | Path to the built React client (`app/client/dist`). Unused in dev runtime (Vite serves the client). |
+| `AGENT_WATCHER_ALLOW_DB_RESET` | `backup` | Admin reset policy: `allow` (wipe without backup), `backup` (snapshot the DB then wipe), `deny` (refuse). |
+| `AGENT_WATCHER_SHUTDOWN_DELAY_MS` | `30000` | Ms with no connected clients before the server auto-shuts down. Set to `0` or negative to disable auto-shutdown. |
+| `AGENT_WATCHER_LOG_LEVEL` | `debug` | Server log level. Same values as the CLI variable. |
 
 ##### Table 3 — Docker / runtime selection
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AGENTS_OBSERVE_RUNTIME` | `docker` | How to run the server: `docker` (container), `local` (node subprocess), `dev` (vite dev server + local node). |
-| `AGENTS_OBSERVE_RUNTIME_DEV` | *(set by CLI)* | Internal flag (`1` or empty) so the server knows it's running under `dev`. Don't set this manually. |
-| `AGENTS_OBSERVE_DEV_CLIENT_PORT` | `5174` | Port the Vite dev server listens on in `dev` runtime. |
-| `AGENTS_OBSERVE_DOCKER_IMAGE` | `ghcr.io/simple10/agents-observe:v<version>` | Override the Docker image tag. Useful for testing local builds. |
-| `AGENTS_OBSERVE_DOCKER_CONTAINER_NAME` | `agents-observe` | Name of the managed Docker container. |
+| `AGENT_WATCHER_RUNTIME` | `docker` | How to run the server: `docker` (container), `local` (node subprocess), `dev` (vite dev server + local node). |
+| `AGENT_WATCHER_RUNTIME_DEV` | *(set by CLI)* | Internal flag (`1` or empty) so the server knows it's running under `dev`. Don't set this manually. |
+| `AGENT_WATCHER_DEV_CLIENT_PORT` | `5174` | Port the Vite dev server listens on in `dev` runtime. |
+| `AGENT_WATCHER_DOCKER_IMAGE` | `ghcr.io/akashsarkar101/agent-watcher:v<version>` | Override the Docker image tag. Useful for testing local builds. |
+| `AGENT_WATCHER_DOCKER_CONTAINER_NAME` | `agent-watcher` | Name of the managed Docker container. |
 
 ##### Table 4 — Test harness + integration (rarely user-set)
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AGENTS_OBSERVE_TEST_SKIP_PULL` | *(unset)* | When `1`, skips `docker pull` in the fresh-install test harness. Not for normal use. |
+| `AGENT_WATCHER_TEST_SKIP_PULL` | *(unset)* | When `1`, skips `docker pull` in the fresh-install test harness. Not for normal use. |
 | `CLAUDE_PLUGIN_DATA` | *(set by Claude Code)* | The plugin data directory path; set by the Claude Code plugin loader, not the user. The CLI checks for its presence to detect plugin mode. |
 
 Close with a short "**How to set env vars**" section pointing at `.env`
@@ -176,13 +176,13 @@ subsection:
 >
 > A few commonly used env vars:
 >
-> - `AGENTS_OBSERVE_SERVER_PORT` — server port (default `4981`).
-> - `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` — comma-separated hook events that trigger the notification bell (default `Notification`). Set empty to disable bells.
-> - `AGENTS_OBSERVE_LOG_LEVEL` — log level (default `warn`).
+> - `AGENT_WATCHER_SERVER_PORT` — server port (default `4981`).
+> - `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` — comma-separated hook events that trigger the notification bell (default `Notification`). Set empty to disable bells.
+> - `AGENT_WATCHER_LOG_LEVEL` — log level (default `warn`).
 >
 > See [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md) for the full list.
 
-Grep for every other `AGENTS_OBSERVE_*` mention in README and delete
+Grep for every other `AGENT_WATCHER_*` mention in README and delete
 it (those are in ENVIRONMENT.md now).
 
 #### DEVELOPMENT.md changes
@@ -207,10 +207,10 @@ ENVIRONMENT.md covers every var grep finds in source.
 2. Manual smoke test via `just dev`:
    - Unset the env var → Claude Code session emits `Notification` →
      bell lights. Baseline behavior preserved.
-   - Set `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS=Notification,Stop` in
+   - Set `AGENT_WATCHER_NOTIFICATION_ON_EVENTS=Notification,Stop` in
      the shell, restart Claude Code → trigger a session that emits
      `Stop` without a `Notification` → bell lights.
-   - Set `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS=` (empty) → no bells
+   - Set `AGENT_WATCHER_NOTIFICATION_ON_EVENTS=` (empty) → no bells
      ever light, regardless of events.
 3. Grep for remaining stray env-var references in README /
    DEVELOPMENT that didn't move to ENVIRONMENT.md.
@@ -221,7 +221,7 @@ ENVIRONMENT.md covers every var grep finds in source.
 - Existing Claude Code sessions behave identically with env var unset.
 - Setting `Stop` in the list lights the bell on Stop events.
 - Setting empty disables all bells.
-- `ENVIRONMENT.md` documents every `AGENTS_OBSERVE_*` var found in the
+- `ENVIRONMENT.md` documents every `AGENT_WATCHER_*` var found in the
   codebase (verified via grep).
 
 ---
@@ -232,8 +232,8 @@ ENVIRONMENT.md covers every var grep finds in source.
 |------|------------|
 | Missed env vars when building ENVIRONMENT.md → docs drift again. | Grep `process.env.` under `hooks/scripts/` and `app/server/src/` before finalizing the tables; compare against Phase 3 content. |
 | README / DEVELOPMENT still mention some env var that's now in ENVIRONMENT.md → duplicate truth. | Phase 4 grep. |
-| Users who set a stray `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` with a misspelled event name (`"Notificaton"`) get silent no-op. | Documented as Open Question in the spec; deferred. ENVIRONMENT.md links to the spec. |
-| `config.test.mjs` uses stubbed `process.env`; order of test cases matters. | Use `beforeEach` / `afterEach` to snapshot + restore `process.env.AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS`. |
+| Users who set a stray `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` with a misspelled event name (`"Notificaton"`) get silent no-op. | Documented as Open Question in the spec; deferred. ENVIRONMENT.md links to the spec. |
+| `config.test.mjs` uses stubbed `process.env`; order of test cases matters. | Use `beforeEach` / `afterEach` to snapshot + restore `process.env.AGENT_WATCHER_NOTIFICATION_ON_EVENTS`. |
 
 ## Out of scope
 

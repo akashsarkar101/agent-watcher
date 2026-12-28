@@ -1,5 +1,6 @@
 import { useUIStore } from '@/stores/ui-store'
 import { cn } from '@/lib/utils'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { Clock, Folder, Activity } from 'lucide-react'
 import {
   NotificationIndicator,
@@ -86,7 +87,7 @@ function SessionRow({
   onSelect: () => void
 }) {
   const label = session.slug || session.id.slice(0, 8)
-  const cwd = typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null
+  const cwd = sessionCwdOf(session)
   const lastTime =
     sortBy === 'activity'
       ? ('lastActivity' in session && session.lastActivity) || session.startedAt

@@ -1,5 +1,5 @@
 // hooks/scripts/lib/hooks.mjs
-// Hook command implementations for the Agents Observe CLI.
+// Hook command implementations for the AgentWatcher CLI.
 // Separated from observe_cli.mjs to keep the CLI entrypoint thin.
 
 import { postJson, getJson } from './http.mjs'
@@ -123,7 +123,7 @@ function handleSuccessResponse(result, config, log) {
   if (serverMessage) {
     outputClaudeSystemMessage(serverMessage)
   } else {
-    outputClaudeSystemMessage(`Agents Observe: logging events. Dashboard: ${config.baseOrigin}`)
+    outputClaudeSystemMessage(`AgentWatcher: logging events. Dashboard: ${config.baseOrigin}`)
   }
 }
 
@@ -189,16 +189,14 @@ export async function hookSyncCommand(config, log) {
     const { result } = await sendHookSync(config, log)
 
     if (!result || result.status === 0) {
-      outputClaudeSystemMessage(
-        `Agents Observe server is not running. Run /observe status for help.`,
-      )
+      outputClaudeSystemMessage(`AgentWatcher server is not running. Run /observe status for help.`)
       return
     }
 
     handleSuccessResponse(result, config, log)
   } catch (err) {
     log.error(`hook-sync failed: ${err.message}`)
-    outputClaudeSystemMessage(`Agents Observe: internal error. Run /observe status for help.`)
+    outputClaudeSystemMessage(`AgentWatcher: internal error. Run /observe status for help.`)
   }
 }
 
@@ -222,7 +220,7 @@ export async function hookAutostartCommand(config, log) {
     if (config.hasCustomApiUrl) {
       log.warn('Server unreachable at custom API URL — skipping auto-start')
       outputClaudeSystemMessage(
-        `Agents Observe: server unreachable at ${config.apiBaseUrl}. Run /observe status for help.`,
+        `AgentWatcher: server unreachable at ${config.apiBaseUrl}. Run /observe status for help.`,
       )
       return
     }
@@ -256,7 +254,7 @@ export async function hookAutostartCommand(config, log) {
 
     if (!actualPort) {
       outputClaudeSystemMessage(
-        `Agents Observe: server is starting (timed out after ${
+        `AgentWatcher: server is starting (timed out after ${
           config.hookStartupTimeout / 1000
         }s). Run /observe status to check.`,
       )
@@ -280,9 +278,9 @@ export async function hookAutostartCommand(config, log) {
     }
 
     const dashboardUrl = `http://127.0.0.1:${actualPort}`
-    outputClaudeSystemMessage(`Agents Observe: server started. Dashboard: ${dashboardUrl}`)
+    outputClaudeSystemMessage(`AgentWatcher: server started. Dashboard: ${dashboardUrl}`)
   } catch (err) {
     log.error(`hook-autostart failed: ${err.message}`)
-    outputClaudeSystemMessage(`Agents Observe: internal error. Run /observe status for help.`)
+    outputClaudeSystemMessage(`AgentWatcher: internal error. Run /observe status for help.`)
   }
 }

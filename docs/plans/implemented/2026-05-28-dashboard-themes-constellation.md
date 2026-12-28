@@ -67,7 +67,7 @@ interface DashboardTheme {
   `session-list.tsx` `handleSessionClick`).
 - **UIStore** (`stores/ui-store.ts`): add
   - `dashboardThemeId: string` + `setDashboardThemeId` (persist
-    `agents-observe-dashboard-theme`, default `'sessions-list'`), following the
+    `agent-watcher-dashboard-theme`, default `'sessions-list'`), following the
     existing `sessionSortOrder`/`sidebarTab` localStorage pattern.
   - `sessionActivityAt: Record<string, number>` stamped with `Date.now()` inside
     `pulseSession` (additive) — gives the constellation a live per-session

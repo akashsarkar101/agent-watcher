@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a nested-Docker harness that runs the real `claude` CLI against the agents-observe plugin in a pristine environment, verifying the fresh-install startup path end-to-end and dumping a full diagnostic bundle on every run.
+**Goal:** Build a nested-Docker harness that runs the real `claude` CLI against the agent-watcher plugin in a pristine environment, verifying the fresh-install startup path end-to-end and dumping a full diagnostic bundle on every run.
 
-**Architecture:** A host-side shell driver (`scripts/test-fresh-install.sh`) builds the server image, saves it to a tarball, builds a `docker:dind`-based test image containing Node and the `claude` CLI, then runs the test container with `--privileged` so its inner dockerd can host a sibling agents-observe server container. The test container's entrypoint loads the tarball, invokes `claude --plugin-dir /plugin -p "..."`, runs four verification checks against the started server, and prints all captured logs. One narrow production-code change (`AGENTS_OBSERVE_TEST_SKIP_PULL=1`) lets `startServer()` skip its `docker pull` step when the image is pre-loaded.
+**Architecture:** A host-side shell driver (`scripts/test-fresh-install.sh`) builds the server image, saves it to a tarball, builds a `docker:dind`-based test image containing Node and the `claude` CLI, then runs the test container with `--privileged` so its inner dockerd can host a sibling agent-watcher server container. The test container's entrypoint loads the tarball, invokes `claude --plugin-dir /plugin -p "..."`, runs four verification checks against the started server, and prints all captured logs. One narrow production-code change (`AGENT_WATCHER_TEST_SKIP_PULL=1`) lets `startServer()` skip its `docker pull` step when the image is pre-loaded.
 
 **Tech Stack:** Bash, Docker (host) + `docker:dind` (inner daemon), Node.js 24, `@anthropic-ai/claude-code` npm package, Vitest (for the one unit test covering the new config field), `curl` + `jq` (verification inside the container). Reference the companion design spec at `docs/plans/_queued/spec-fresh-install-test-harness.md` for the full rationale.
 
@@ -20,7 +20,7 @@
 - `.dockerignore` — excludes build artifacts from the test image's build context
 
 **Modified files:**
-- `hooks/scripts/lib/config.mjs` — add `testSkipPull: boolean` field derived from `AGENTS_OBSERVE_TEST_SKIP_PULL`
+- `hooks/scripts/lib/config.mjs` — add `testSkipPull: boolean` field derived from `AGENT_WATCHER_TEST_SKIP_PULL`
 - `test/config.test.mjs` — add two tests covering the new config field and extend `envKeys` snapshot list
 - `hooks/scripts/lib/docker.mjs` — honor `config.testSkipPull` in `startServer()` (skip the `docker pull` step)
 
@@ -36,20 +36,20 @@ Responsibility split: `config.mjs` is the single source of truth for env var rea
 
 - [ ] **Step 1: Add the new env var to the snapshot list in the test file**
 
-Open `test/config.test.mjs`. Find the `envKeys` array (lines 5–15) and add `'AGENTS_OBSERVE_TEST_SKIP_PULL'` to it so tests that set this variable don't leak into other tests.
+Open `test/config.test.mjs`. Find the `envKeys` array (lines 5–15) and add `'AGENT_WATCHER_TEST_SKIP_PULL'` to it so tests that set this variable don't leak into other tests.
 
 ```javascript
 const envKeys = [
   'CLAUDE_PLUGIN_DATA',
-  'AGENTS_OBSERVE_SERVER_PORT',
-  'AGENTS_OBSERVE_API_BASE_URL',
-  'AGENTS_OBSERVE_PROJECT_SLUG',
-  'AGENTS_OBSERVE_DOCKER_CONTAINER_NAME',
-  'AGENTS_OBSERVE_DOCKER_IMAGE',
-  'AGENTS_OBSERVE_DATA_DIR',
-  'AGENTS_OBSERVE_LOGS_DIR',
-  'AGENTS_OBSERVE_LOG_LEVEL',
-  'AGENTS_OBSERVE_TEST_SKIP_PULL',
+  'AGENT_WATCHER_SERVER_PORT',
+  'AGENT_WATCHER_API_BASE_URL',
+  'AGENT_WATCHER_PROJECT_SLUG',
+  'AGENT_WATCHER_DOCKER_CONTAINER_NAME',
+  'AGENT_WATCHER_DOCKER_IMAGE',
+  'AGENT_WATCHER_DATA_DIR',
+  'AGENT_WATCHER_LOGS_DIR',
+  'AGENT_WATCHER_LOG_LEVEL',
+  'AGENT_WATCHER_TEST_SKIP_PULL',
 ]
 ```
 
@@ -63,8 +63,8 @@ it('defaults testSkipPull to false', async () => {
   expect(cfg.testSkipPull).toBe(false)
 })
 
-it('sets testSkipPull true when AGENTS_OBSERVE_TEST_SKIP_PULL=1', async () => {
-  process.env.AGENTS_OBSERVE_TEST_SKIP_PULL = '1'
+it('sets testSkipPull true when AGENT_WATCHER_TEST_SKIP_PULL=1', async () => {
+  process.env.AGENT_WATCHER_TEST_SKIP_PULL = '1'
   const cfg = await loadConfig()
   expect(cfg.testSkipPull).toBe(true)
 })
@@ -88,21 +88,21 @@ Open `hooks/scripts/lib/config.mjs`. Find the `return { ... }` block in `getConf
     pluginDataDir,
 
     cliPath: resolve(installDir, './hooks/scripts/observe_cli.mjs'),
-    logLevel: (process.env.AGENTS_OBSERVE_LOG_LEVEL || 'warn').toLowerCase(),
-    logsDir: resolve(installDir, process.env.AGENTS_OBSERVE_LOGS_DIR || `${pluginDataDir}/logs`),
+    logLevel: (process.env.AGENT_WATCHER_LOG_LEVEL || 'warn').toLowerCase(),
+    logsDir: resolve(installDir, process.env.AGENT_WATCHER_LOGS_DIR || `${pluginDataDir}/logs`),
 
     /* Allowed server callbacks array */
     allowedCallbacks,
 
-    projectSlug: overrides.projectSlug || process.env.AGENTS_OBSERVE_PROJECT_SLUG || null,
-    containerName: process.env.AGENTS_OBSERVE_DOCKER_CONTAINER_NAME || 'agents-observe',
+    projectSlug: overrides.projectSlug || process.env.AGENT_WATCHER_PROJECT_SLUG || null,
+    containerName: process.env.AGENT_WATCHER_DOCKER_CONTAINER_NAME || 'agent-watcher',
     dockerImage,
-    dataDir: resolve(installDir, process.env.AGENTS_OBSERVE_DATA_DIR || `${pluginDataDir}/data`),
-    API_ID: 'agents-observe',
+    dataDir: resolve(installDir, process.env.AGENT_WATCHER_DATA_DIR || `${pluginDataDir}/data`),
+    API_ID: 'agent-watcher',
     expectedVersion: version,
 
     /* Test harness only — skip `docker pull` when image is pre-loaded. See docs/plans/_queued/spec-fresh-install-test-harness.md */
-    testSkipPull: process.env.AGENTS_OBSERVE_TEST_SKIP_PULL === '1',
+    testSkipPull: process.env.AGENT_WATCHER_TEST_SKIP_PULL === '1',
 
     mcpPortFile,
   }
@@ -126,7 +126,7 @@ Expected: all tests in `test/*.test.mjs` pass. (This exercises `config.test.mjs`
 git add hooks/scripts/lib/config.mjs test/config.test.mjs
 git commit -m "Add testSkipPull config field for fresh install test harness
 
-Reads AGENTS_OBSERVE_TEST_SKIP_PULL=1 and exposes it as cfg.testSkipPull.
+Reads AGENT_WATCHER_TEST_SKIP_PULL=1 and exposes it as cfg.testSkipPull.
 Consumed in a follow-up commit by docker.mjs to bypass docker pull when
 the image is pre-loaded inside the test container."
 ```
@@ -138,7 +138,7 @@ the image is pre-loaded inside the test container."
 **Files:**
 - Modify: `hooks/scripts/lib/docker.mjs:82-87`
 
-**TDD note:** This task does not add a unit test. `docker.mjs` is not currently covered by unit tests (it wraps `execFile` for Docker CLI calls, and adding a mocking layer for a five-line branch would be disproportionate). The change is verified end-to-end by the integration test harness built in the remaining tasks — when the harness runs successfully with `AGENTS_OBSERVE_TEST_SKIP_PULL=1`, this branch has executed.
+**TDD note:** This task does not add a unit test. `docker.mjs` is not currently covered by unit tests (it wraps `execFile` for Docker CLI calls, and adding a mocking layer for a five-line branch would be disproportionate). The change is verified end-to-end by the integration test harness built in the remaining tasks — when the harness runs successfully with `AGENT_WATCHER_TEST_SKIP_PULL=1`, this branch has executed.
 
 - [ ] **Step 1: Modify `startServer()` to skip `docker pull` when `config.testSkipPull` is true**
 
@@ -157,7 +157,7 @@ Open `hooks/scripts/lib/docker.mjs`. Find the existing pull block (around lines 
 Replace it with:
 
 ```javascript
-  // Pull image (skipped in test harness when AGENTS_OBSERVE_TEST_SKIP_PULL=1)
+  // Pull image (skipped in test harness when AGENT_WATCHER_TEST_SKIP_PULL=1)
   if (!config.testSkipPull) {
     log.info('Pulling image and starting container...')
     const pullResult = await run('docker', ['pull', config.dockerImage])
@@ -166,7 +166,7 @@ Replace it with:
       return null
     }
   } else {
-    log.info('AGENTS_OBSERVE_TEST_SKIP_PULL=1 — skipping docker pull (test harness)')
+    log.info('AGENT_WATCHER_TEST_SKIP_PULL=1 — skipping docker pull (test harness)')
   }
 ```
 
@@ -188,7 +188,7 @@ Expected: either a healthy response (if a local server is already running) or a 
 git add hooks/scripts/lib/docker.mjs
 git commit -m "Honor testSkipPull in startServer (skip docker pull in harness)
 
-When AGENTS_OBSERVE_TEST_SKIP_PULL=1, startServer bypasses the pull step
+When AGENT_WATCHER_TEST_SKIP_PULL=1, startServer bypasses the pull step
 and assumes the image is already loaded in the local dockerd. Used by
 the fresh install test harness to run against a pre-loaded tarball
 without needing registry access for locally-built images."
@@ -245,7 +245,7 @@ server-image.tar
 
 - [ ] **Step 2: Verify `docker build` picks up the ignore file**
 
-Run: `docker build --no-cache -t agents-observe:local . 2>&1 | head -5`
+Run: `docker build --no-cache -t agent-watcher:local . 2>&1 | head -5`
 
 Expected: the first line of output should show a "transferring context" step with a reasonable size (a few MB), not hundreds. For example: `=> transferring context: 3.42MB`. If the size is very large (>50MB), the ignore file isn't excluding enough — check for any unlisted large directories.
 
@@ -276,7 +276,7 @@ Create `test/fresh-install/Dockerfile` with this content:
 
 ```dockerfile
 # Fresh install test harness — test container image
-# Runs a nested dockerd so the plugin can start its agents-observe server
+# Runs a nested dockerd so the plugin can start its agent-watcher server
 # container in full isolation from the host.
 
 FROM docker:27-dind
@@ -358,15 +358,15 @@ exit 0
 Run from the repo root:
 
 ```bash
-docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
+docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .
 ```
 
-Expected: build succeeds. Final line contains `naming to docker.io/library/agents-observe-test:local`. If `npm install -g @anthropic-ai/claude-code` fails, inspect the error — most likely needs a newer Node version (upgrade the Alpine package version in the Dockerfile) or network access.
+Expected: build succeeds. Final line contains `naming to docker.io/library/agent-watcher-test:local`. If `npm install -g @anthropic-ai/claude-code` fails, inspect the error — most likely needs a newer Node version (upgrade the Alpine package version in the Dockerfile) or network access.
 
 - [ ] **Step 4: Run the test container (no privileged flag needed yet — we're not using dockerd in this task)**
 
 ```bash
-docker run --rm agents-observe-test:local
+docker run --rm agent-watcher-test:local
 ```
 
 Expected output ends with either:
@@ -392,7 +392,7 @@ this flag loads plugins from a local directory."
 **Files:**
 - Modify: `test/fresh-install/entrypoint.sh`
 
-**Context:** Task 4 proved the test image builds and the `claude` CLI exists with the expected flag. Now we actually invoke it against the plugin source we COPYed into `/plugin`. We haven't loaded the server image yet, so the plugin's startup will fail when it tries to run the agents-observe container — but that failure is informative: it tells us whether Claude saw the plugin at all. If `mcp.log` and `cli.log` appear inside the container after this run, MCP discovery is working.
+**Context:** Task 4 proved the test image builds and the `claude` CLI exists with the expected flag. Now we actually invoke it against the plugin source we COPYed into `/plugin`. We haven't loaded the server image yet, so the plugin's startup will fail when it tries to run the agent-watcher container — but that failure is informative: it tells us whether Claude saw the plugin at all. If `mcp.log` and `cli.log` appear inside the container after this run, MCP discovery is working.
 
 - [ ] **Step 1: Expand `test/fresh-install/entrypoint.sh` to start dockerd, run claude against the plugin, and show logs**
 
@@ -482,7 +482,7 @@ exit 0
 
 - [ ] **Step 2: Rebuild the test image (entrypoint changed)**
 
-Run: `docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .`
+Run: `docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .`
 
 Expected: quick rebuild (only the entrypoint COPY layer is invalidated).
 
@@ -492,18 +492,18 @@ Expected: quick rebuild (only the entrypoint COPY layer is invalidated).
 docker run \
   --privileged \
   --rm \
-  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN" \
-  agents-observe-test:local
+  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN" \
+  agent-watcher-test:local
 ```
 
-(Ensure `AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN` is set in your shell — source from `.env` if needed: `source .env` or `export AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-...`.)
+(Ensure `AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN` is set in your shell — source from `.env` if needed: `source .env` or `export AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-...`.)
 
 Expected outcomes, in order of observation:
 1. `dockerd is up after <N>s` — inner dockerd starts successfully.
 2. `claude --version` prints a version.
 3. `claude --plugin-dir /plugin -p ...` runs and produces stdout (claude's response to the prompt).
 4. The log-file find loop prints at least one `mcp.log` and one `cli.log` — **this is the critical signal**: if these files exist, Claude discovered the plugin and spawned the MCP server.
-5. `docker ps -a` may or may not show the agents-observe container. At this task's stage, it shouldn't — we haven't loaded the server image, so `startServer()` will fail inside MCP with either a pull failure (registry unreachable or image missing) or an image-not-found error. That's expected and informative.
+5. `docker ps -a` may or may not show the agent-watcher container. At this task's stage, it shouldn't — we haven't loaded the server image, so `startServer()` will fail inside MCP with either a pull failure (registry unreachable or image missing) or an image-not-found error. That's expected and informative.
 
 If `mcp.log` and `cli.log` are NOT found after this run, the plan stops here: Claude isn't loading the plugin at all, and the assumptions in the spec need revisiting. Capture the full docker run output for diagnosis.
 
@@ -526,14 +526,14 @@ is to confirm Claude discovers the plugin and spawns its MCP server."
 **Files:**
 - Modify: `test/fresh-install/entrypoint.sh`
 
-**Context:** Now that we've confirmed Claude sees the plugin, we pre-load the agents-observe server image into the inner dockerd so MCP's `startServer()` finds it without needing a registry. The image tarball is mounted from the host into `/server-image.tar` inside the test container. This task also sets `AGENTS_OBSERVE_TEST_SKIP_PULL=1` so `startServer()` skips its `docker pull` step (Task 2's production change becomes load-bearing here).
+**Context:** Now that we've confirmed Claude sees the plugin, we pre-load the agent-watcher server image into the inner dockerd so MCP's `startServer()` finds it without needing a registry. The image tarball is mounted from the host into `/server-image.tar` inside the test container. This task also sets `AGENT_WATCHER_TEST_SKIP_PULL=1` so `startServer()` skips its `docker pull` step (Task 2's production change becomes load-bearing here).
 
 - [ ] **Step 1: Build the server image on the host**
 
 Run from the repo root:
 
 ```bash
-docker build -t agents-observe:local .
+docker build -t agent-watcher:local .
 ```
 
 Expected: server image builds successfully. This is the image the plugin's `startServer()` will run inside the test container.
@@ -541,8 +541,8 @@ Expected: server image builds successfully. This is the image the plugin's `star
 - [ ] **Step 2: Save the server image to a tarball**
 
 ```bash
-docker save agents-observe:local -o /tmp/agents-observe-server-image.tar
-ls -lh /tmp/agents-observe-server-image.tar
+docker save agent-watcher:local -o /tmp/agent-watcher-server-image.tar
+ls -lh /tmp/agent-watcher-server-image.tar
 ```
 
 Expected: a `.tar` file on the order of 100–300MB.
@@ -596,8 +596,8 @@ fi
 docker load -i /server-image.tar
 echo ""
 
-if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agents-observe:local$'; then
-  echo "FATAL: agents-observe:local not present in inner dockerd after load"
+if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agent-watcher:local$'; then
+  echo "FATAL: agent-watcher:local not present in inner dockerd after load"
   docker images
   exit 1
 fi
@@ -606,12 +606,12 @@ echo ""
 
 # --- Configure the plugin to use the loaded image ----------------------
 # The plugin's startServer() constructs an image name like
-# ghcr.io/simple10/agents-observe:v<version>. Override it to the locally
-# loaded image via AGENTS_OBSERVE_DOCKER_IMAGE, and skip the pull step.
-export AGENTS_OBSERVE_DOCKER_IMAGE=agents-observe:local
-export AGENTS_OBSERVE_TEST_SKIP_PULL=1
-echo "AGENTS_OBSERVE_DOCKER_IMAGE=$AGENTS_OBSERVE_DOCKER_IMAGE"
-echo "AGENTS_OBSERVE_TEST_SKIP_PULL=$AGENTS_OBSERVE_TEST_SKIP_PULL"
+# ghcr.io/akashsarkar101/agent-watcher:v<version>. Override it to the locally
+# loaded image via AGENT_WATCHER_DOCKER_IMAGE, and skip the pull step.
+export AGENT_WATCHER_DOCKER_IMAGE=agent-watcher:local
+export AGENT_WATCHER_TEST_SKIP_PULL=1
+echo "AGENT_WATCHER_DOCKER_IMAGE=$AGENT_WATCHER_DOCKER_IMAGE"
+echo "AGENT_WATCHER_TEST_SKIP_PULL=$AGENT_WATCHER_TEST_SKIP_PULL"
 echo ""
 
 # --- Run claude against the plugin -------------------------------------
@@ -657,7 +657,7 @@ exit 0
 - [ ] **Step 4: Rebuild the test image**
 
 ```bash
-docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
+docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .
 ```
 
 - [ ] **Step 5: Run the test container with the tarball mounted and both env vars set**
@@ -666,19 +666,19 @@ docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
 docker run \
   --privileged \
   --rm \
-  -v /tmp/agents-observe-server-image.tar:/server-image.tar:ro \
-  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN" \
-  agents-observe-test:local
+  -v /tmp/agent-watcher-server-image.tar:/server-image.tar:ro \
+  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN" \
+  agent-watcher-test:local
 ```
 
 Expected observations:
 1. `Server image loaded successfully` line appears.
-2. `mcp.log` contains a line like `AGENTS_OBSERVE_TEST_SKIP_PULL=1 — skipping docker pull (test harness)` — this proves Task 2's production change is firing.
-3. `docker ps -a` (the one near the end, inside the test container) shows `agents-observe` as a running container.
+2. `mcp.log` contains a line like `AGENT_WATCHER_TEST_SKIP_PULL=1 — skipping docker pull (test harness)` — this proves Task 2's production change is firing.
+3. `docker ps -a` (the one near the end, inside the test container) shows `agent-watcher` as a running container.
 4. `mcp.log` shows the `startServer` flow completing successfully.
 5. `cli.log` shows at least a SessionStart hook event being POSTed.
 
-If `docker ps -a` still doesn't show `agents-observe`, inspect `mcp.log` for the failure mode. Common issues: image tag mismatch (the plugin is trying to run a different tag than the one we loaded — fix by ensuring `AGENTS_OBSERVE_DOCKER_IMAGE` is correctly exported before claude runs), or port conflicts (unlikely inside an isolated test container).
+If `docker ps -a` still doesn't show `agent-watcher`, inspect `mcp.log` for the failure mode. Common issues: image tag mismatch (the plugin is trying to run a different tag than the one we loaded — fix by ensuring `AGENT_WATCHER_DOCKER_IMAGE` is correctly exported before claude runs), or port conflicts (unlikely inside an isolated test container).
 
 - [ ] **Step 6: Commit**
 
@@ -687,8 +687,8 @@ git add test/fresh-install/entrypoint.sh
 git commit -m "Pre-load server image tarball and configure skip-pull in harness
 
 Entrypoint now loads /server-image.tar into the inner dockerd before
-running claude, and exports AGENTS_OBSERVE_DOCKER_IMAGE +
-AGENTS_OBSERVE_TEST_SKIP_PULL so the plugin uses the loaded image
+running claude, and exports AGENT_WATCHER_DOCKER_IMAGE +
+AGENT_WATCHER_TEST_SKIP_PULL so the plugin uses the loaded image
 without attempting a registry pull."
 ```
 
@@ -714,8 +714,8 @@ CHECK_3_RESULT="FAIL"; CHECK_3_DETAIL=""
 CHECK_4_MCP_COUNT=0
 CHECK_4_CLI_COUNT=0
 
-# Check 1: inner agents-observe container exists and is running
-CONTAINER_STATUS="$(docker ps -a --filter name=agents-observe --format '{{.Status}}' | head -1)"
+# Check 1: inner agent-watcher container exists and is running
+CONTAINER_STATUS="$(docker ps -a --filter name=agent-watcher --format '{{.Status}}' | head -1)"
 if [ -n "$CONTAINER_STATUS" ] && echo "$CONTAINER_STATUS" | grep -qi '^up'; then
   CHECK_1_RESULT="PASS"
   CHECK_1_DETAIL="$CONTAINER_STATUS"
@@ -779,7 +779,7 @@ exit $OVERALL_EXIT
 - [ ] **Step 2: Rebuild the test image**
 
 ```bash
-docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
+docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .
 ```
 
 - [ ] **Step 3: Run the test container**
@@ -788,9 +788,9 @@ docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
 docker run \
   --privileged \
   --rm \
-  -v /tmp/agents-observe-server-image.tar:/server-image.tar:ro \
-  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN" \
-  agents-observe-test:local
+  -v /tmp/agent-watcher-server-image.tar:/server-image.tar:ro \
+  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN" \
+  agent-watcher-test:local
 ```
 
 Expected:
@@ -869,8 +869,8 @@ if [ ! -f /server-image.tar ]; then
   exit 1
 fi
 docker load -i /server-image.tar
-if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agents-observe:local$'; then
-  echo "FATAL: agents-observe:local not present after load"
+if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agent-watcher:local$'; then
+  echo "FATAL: agent-watcher:local not present after load"
   docker images
   exit 1
 fi
@@ -878,8 +878,8 @@ echo "Server image loaded successfully"
 echo ""
 
 # --- Configure plugin to use loaded image ------------------------------
-export AGENTS_OBSERVE_DOCKER_IMAGE=agents-observe:local
-export AGENTS_OBSERVE_TEST_SKIP_PULL=1
+export AGENT_WATCHER_DOCKER_IMAGE=agent-watcher:local
+export AGENT_WATCHER_TEST_SKIP_PULL=1
 
 # --- Run claude against the plugin -------------------------------------
 echo "=== Running claude --plugin-dir /plugin -p ... ==="
@@ -902,8 +902,8 @@ CHECK_3_RESULT="FAIL"; CHECK_3_DETAIL=""
 CHECK_4_MCP_COUNT=0
 CHECK_4_CLI_COUNT=0
 
-# Check 1: inner agents-observe container exists and is running
-CONTAINER_STATUS="$(docker ps -a --filter name=agents-observe --format '{{.Status}}' | head -1)"
+# Check 1: inner agent-watcher container exists and is running
+CONTAINER_STATUS="$(docker ps -a --filter name=agent-watcher --format '{{.Status}}' | head -1)"
 if [ -n "$CONTAINER_STATUS" ] && echo "$CONTAINER_STATUS" | grep -qi '^up'; then
   CHECK_1_RESULT="PASS"
   CHECK_1_DETAIL="$CONTAINER_STATUS"
@@ -968,11 +968,11 @@ echo "--- docker images ---"
 docker images
 echo ""
 
-echo "=== docker logs agents-observe (inner server container) ==="
-if docker ps -a --format '{{.Names}}' | grep -q '^agents-observe$'; then
-  docker logs agents-observe 2>&1 || true
+echo "=== docker logs agent-watcher (inner server container) ==="
+if docker ps -a --format '{{.Names}}' | grep -q '^agent-watcher$'; then
+  docker logs agent-watcher 2>&1 || true
 else
-  echo "(agents-observe container not present)"
+  echo "(agent-watcher container not present)"
 fi
 echo ""
 
@@ -1019,7 +1019,7 @@ fi
 - [ ] **Step 2: Rebuild the test image**
 
 ```bash
-docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
+docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .
 ```
 
 - [ ] **Step 3: Run the test container and confirm the full diagnostic dump prints**
@@ -1028,9 +1028,9 @@ docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
 docker run \
   --privileged \
   --rm \
-  -v /tmp/agents-observe-server-image.tar:/server-image.tar:ro \
-  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN" \
-  agents-observe-test:local
+  -v /tmp/agent-watcher-server-image.tar:/server-image.tar:ro \
+  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN" \
+  agent-watcher-test:local
 ```
 
 Expected: the output now has a clear `=== DIAGNOSTIC BUNDLE ===` section near the end containing all five diagnostic subsections (claude, docker state, docker logs, mcp.log, cli.log, verification results) followed by `=== final status: PASS ===` (or FAIL with a useful error trail).
@@ -1065,14 +1065,14 @@ Create `scripts/test-fresh-install.sh`:
 # scripts/test-fresh-install.sh
 # Fresh install test harness — host-side driver.
 #
-# Builds the agents-observe server image, saves it to a tarball, builds
+# Builds the agent-watcher server image, saves it to a tarball, builds
 # the test container, and runs the test container with the tarball
 # mounted. The test container starts a nested dockerd, loads the tarball,
 # runs the real claude CLI against the plugin, and verifies the fresh
 # install startup path end-to-end.
 #
 # Required env:
-#   AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN — OAuth token for the claude CLI
+#   AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN — OAuth token for the claude CLI
 #
 # Usage:
 #   ./scripts/test-fresh-install.sh
@@ -1096,8 +1096,8 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ -z "${AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN:-}" ]; then
-  echo "ERROR: AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN is not set" >&2
+if [ -z "${AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN:-}" ]; then
+  echo "ERROR: AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN is not set" >&2
   echo "" >&2
   echo "This env var holds the OAuth token used to authenticate the claude" >&2
   echo "CLI inside the test container. The driver remaps it to" >&2
@@ -1105,31 +1105,31 @@ if [ -z "${AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN:-}" ]; then
   echo "claude itself reads)." >&2
   echo "" >&2
   echo "Set it in your shell or a gitignored .env file:" >&2
-  echo "  export AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-..." >&2
+  echo "  export AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-..." >&2
   exit 1
 fi
 
 # --- Temp workspace ----------------------------------------------------
-TMP_DIR="$(mktemp -d -t agents-observe-fresh-install.XXXXXX)"
+TMP_DIR="$(mktemp -d -t agent-watcher-fresh-install.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 TARBALL="$TMP_DIR/server-image.tar"
 
 # --- Build server image ------------------------------------------------
 echo ""
-echo "=== [1/4] Building server image (agents-observe:local) ==="
-docker build -t agents-observe:local .
+echo "=== [1/4] Building server image (agent-watcher:local) ==="
+docker build -t agent-watcher:local .
 
 # --- Save server image to tarball --------------------------------------
 echo ""
 echo "=== [2/4] Saving server image to tarball ==="
-docker save agents-observe:local -o "$TARBALL"
+docker save agent-watcher:local -o "$TARBALL"
 echo "Tarball: $TARBALL ($(du -h "$TARBALL" | cut -f1))"
 
 # --- Build test container image ----------------------------------------
 echo ""
-echo "=== [3/4] Building test container image (agents-observe-test:local) ==="
-docker build -t agents-observe-test:local -f test/fresh-install/Dockerfile .
+echo "=== [3/4] Building test container image (agent-watcher-test:local) ==="
+docker build -t agent-watcher-test:local -f test/fresh-install/Dockerfile .
 
 # --- Run test container ------------------------------------------------
 echo ""
@@ -1139,8 +1139,8 @@ docker run \
   --privileged \
   --rm \
   -v "$TARBALL:/server-image.tar:ro" \
-  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN" \
-  agents-observe-test:local
+  -e "CLAUDE_CODE_OAUTH_TOKEN=$AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN" \
+  agent-watcher-test:local
 EXIT_CODE=$?
 set -e
 
@@ -1166,13 +1166,13 @@ Expected: the script runs all four phases, prints the diagnostic bundle, and exi
 - [ ] **Step 4: Verify no host state was polluted**
 
 ```bash
-docker ps -a | grep agents-observe || echo "no leftover containers"
-ls /tmp/agents-observe-fresh-install.* 2>/dev/null || echo "no leftover temp dirs"
+docker ps -a | grep agent-watcher || echo "no leftover containers"
+ls /tmp/agent-watcher-fresh-install.* 2>/dev/null || echo "no leftover temp dirs"
 ```
 
-Expected: `no leftover containers` and `no leftover temp dirs`. The `--rm` flag on `docker run` cleans up the test container; the trap cleans up the tarball. The `agents-observe` server container that ran *inside* the test container died when the test container's inner dockerd died.
+Expected: `no leftover containers` and `no leftover temp dirs`. The `--rm` flag on `docker run` cleans up the test container; the trap cleans up the tarball. The `agent-watcher` server container that ran *inside* the test container died when the test container's inner dockerd died.
 
-(Note: the host will still have the `agents-observe:local` and `agents-observe-test:local` *images*, which is intentional — they speed up subsequent runs via Docker's layer cache. Only the runtime state should be gone.)
+(Note: the host will still have the `agent-watcher:local` and `agent-watcher-test:local` *images*, which is intentional — they speed up subsequent runs via Docker's layer cache. Only the runtime state should be gone.)
 
 - [ ] **Step 5: Commit**
 
@@ -1200,16 +1200,16 @@ Create `test/fresh-install/README.md`:
 ```markdown
 # Fresh Install Test Harness
 
-Reproduces a pristine fresh-install environment and runs the real `claude` CLI against the agents-observe plugin end-to-end, verifying that the MCP-spawn → `startServer()` → event-capture flow works from zero state.
+Reproduces a pristine fresh-install environment and runs the real `claude` CLI against the agent-watcher plugin end-to-end, verifying that the MCP-spawn → `startServer()` → event-capture flow works from zero state.
 
 ## Why this exists
 
-The plugin is supposed to auto-start its Docker server container on first use (via an MCP server Claude spawns when loading the plugin). When this fails on a user's machine (see simple10/agents-observe#6), reproducing it locally is hard — prior images, containers, and `~/.agents-observe/` state always contaminate the test. This harness runs everything inside an isolated `docker:dind` container so every run is pristine.
+The plugin is supposed to auto-start its Docker server container on first use (via an MCP server Claude spawns when loading the plugin). When this fails on a user's machine (see akashsarkar101/agent-watcher#6), reproducing it locally is hard — prior images, containers, and `~/.agent-watcher/` state always contaminate the test. This harness runs everything inside an isolated `docker:dind` container so every run is pristine.
 
 ## Usage
 
 ```bash
-export AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-...
+export AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN=sk-ant-oat-...
 ./scripts/test-fresh-install.sh
 ```
 
@@ -1219,7 +1219,7 @@ The script builds the server image, saves it to a tarball, builds the test conta
 
 | Variable | Purpose |
 |---|---|
-| `AGENTS_OBSERVE_TEST_CLAUDE_OAUTH_TOKEN` | OAuth token for the `claude` CLI. The driver remaps this to `CLAUDE_CODE_OAUTH_TOKEN` when launching the test container — `CLAUDE_CODE_OAUTH_TOKEN` is what `claude` itself reads. |
+| `AGENT_WATCHER_TEST_CLAUDE_OAUTH_TOKEN` | OAuth token for the `claude` CLI. The driver remaps this to `CLAUDE_CODE_OAUTH_TOKEN` when launching the test container — `CLAUDE_CODE_OAUTH_TOKEN` is what `claude` itself reads. |
 
 Keep this in a gitignored `.env` file and source it before running the harness, or export it in your shell.
 
@@ -1227,7 +1227,7 @@ Keep this in a gitignored `.env` file and source it before running the harness, 
 
 Four checks run after `claude` exits:
 
-1. **Inner container exists** — `docker ps -a` inside the test container shows a running `agents-observe` container. Hard check.
+1. **Inner container exists** — `docker ps -a` inside the test container shows a running `agent-watcher` container. Hard check.
 2. **Server health** — `curl http://127.0.0.1:4981/api/health` returns 200 with `ok: true`. Hard check.
 3. **Events captured** — `curl http://127.0.0.1:4981/api/sessions/recent` returns at least one session, proving the hook → server path worked. Hard check.
 4. **Error count in logs** — greps `ERROR` lines in `mcp.log` and `cli.log`. Soft check (reported, does not fail the run on its own).
@@ -1240,7 +1240,7 @@ The run exits 0 iff all three hard checks pass.
 - **Performance.** On macOS, Docker Desktop is already a Linux VM, so the harness is running dockerd-in-container-in-VM. Budget ~2–3 minutes per end-to-end run. That's normal.
 - **OAuth token quota.** Every run makes a real API call against Anthropic using the provided token. The test prompt is minimal (one sentence) to keep per-run cost negligible, but running the harness in a tight loop will consume quota.
 - **Locally-built images only (v1).** The harness tests the server image built from the current tree — it does not test the marketplace-published image. A published-image mode is tracked for a future release-gate version.
-- **Host state.** After the harness exits, no runtime state remains on the host. The `agents-observe:local` and `agents-observe-test:local` *images* are kept intentionally for cache reuse; delete them manually if you want a true cold cache (`docker rmi agents-observe:local agents-observe-test:local`).
+- **Host state.** After the harness exits, no runtime state remains on the host. The `agent-watcher:local` and `agent-watcher-test:local` *images* are kept intentionally for cache reuse; delete them manually if you want a true cold cache (`docker rmi agent-watcher:local agent-watcher-test:local`).
 
 ## What to do when it fails
 
@@ -1264,7 +1264,7 @@ The first PASS/FAIL that doesn't match what you expect is the bug.
 | `test/fresh-install/entrypoint.sh` | Orchestrates dockerd + claude + verification inside the container |
 | `test/fresh-install/README.md` | This file |
 | `.dockerignore` | Keeps the build context small |
-| `hooks/scripts/lib/config.mjs` | Exposes `testSkipPull` from `AGENTS_OBSERVE_TEST_SKIP_PULL` |
+| `hooks/scripts/lib/config.mjs` | Exposes `testSkipPull` from `AGENT_WATCHER_TEST_SKIP_PULL` |
 | `hooks/scripts/lib/docker.mjs` | Honors `testSkipPull` in `startServer()` to bypass `docker pull` |
 
 See `docs/plans/_queued/spec-fresh-install-test-harness.md` for the full design rationale.
@@ -1292,7 +1292,7 @@ flow for reading the diagnostic bundle when the harness fails."
 - [ ] **Step 1: Clean any leftover state and run the happy path**
 
 ```bash
-docker rmi agents-observe:local agents-observe-test:local 2>/dev/null || true
+docker rmi agent-watcher:local agent-watcher-test:local 2>/dev/null || true
 ./scripts/test-fresh-install.sh
 ```
 
@@ -1366,15 +1366,15 @@ Expected: PASS again, same as Step 1.
 - [ ] **Step 5: Confirm no host state was left behind**
 
 ```bash
-docker ps -a | grep agents-observe
-ls /tmp/agents-observe-fresh-install.* 2>/dev/null
-ls ~/.agents-observe/ 2>/dev/null
+docker ps -a | grep agent-watcher
+ls /tmp/agent-watcher-fresh-install.* 2>/dev/null
+ls ~/.agent-watcher/ 2>/dev/null
 ```
 
 Expected:
-- `docker ps -a` may show the two *images* (`agents-observe:local`, `agents-observe-test:local`) if you list them via `docker images` instead, but should show no running or stopped containers named `agents-observe` that were created during the harness run.
-- `/tmp/agents-observe-fresh-install.*` should not exist (cleaned up by trap).
-- `~/.agents-observe/` contents, if present, should be unchanged from before the harness ran — the harness doesn't touch the host's plugin data directory because everything ran inside a nested container.
+- `docker ps -a` may show the two *images* (`agent-watcher:local`, `agent-watcher-test:local`) if you list them via `docker images` instead, but should show no running or stopped containers named `agent-watcher` that were created during the harness run.
+- `/tmp/agent-watcher-fresh-install.*` should not exist (cleaned up by trap).
+- `~/.agent-watcher/` contents, if present, should be unchanged from before the harness ran — the harness doesn't touch the host's plugin data directory because everything ran inside a nested container.
 
 - [ ] **Step 6: No commit needed — this task is verification only**
 

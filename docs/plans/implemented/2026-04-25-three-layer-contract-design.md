@@ -12,7 +12,7 @@ Lock down clean, minimal contracts between the three layers of the system so tha
 2. The server has zero implicit behavior — every action is the result of an explicit envelope signal.
 3. Database fields and API responses contain only what is genuinely required to function. Display- and convenience-derived data lives in the client.
 
-This refactor is in service of agents-observe being reused across multiple Mission Control projects. The cost of getting layer separation wrong scales with the number of downstream consumers, so we pay the refactor tax once here.
+This refactor is in service of agent-watcher being reused across multiple Mission Control projects. The cost of getting layer separation wrong scales with the number of downstream consumers, so we pay the refactor tax once here.
 
 ## The Three Layers
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rename plugin from `claude-observe` to `agents-observe`, fix data directory to use plugin data dir, add `agent_class` column, build logging system, make CLI hooks non-blocking, and set up root-level tests.
+**Goal:** Rename plugin from `claude-observe` to `agent-watcher`, fix data directory to use plugin data dir, add `agent_class` column, build logging system, make CLI hooks non-blocking, and set up root-level tests.
 
 **Architecture:** Mechanical rename across ~23 files for namespace. Config becomes the single source of truth for all paths via `pluginDataDir`. New `logger.mjs` provides dual-output (file + console) logging with size-based pruning. CLI hook command becomes fire-and-forget via socket `unref()`. Root-level vitest setup covers hooks code.
 
@@ -100,14 +100,14 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 // Snapshot and restore all env vars we touch
 const envKeys = [
   'CLAUDE_PLUGIN_DATA',
-  'AGENTS_OBSERVE_SERVER_PORT',
-  'AGENTS_OBSERVE_API_BASE_URL',
-  'AGENTS_OBSERVE_PROJECT_SLUG',
-  'AGENTS_OBSERVE_DOCKER_CONTAINER_NAME',
-  'AGENTS_OBSERVE_DOCKER_IMAGE',
-  'AGENTS_OBSERVE_DATA_DIR',
-  'AGENTS_OBSERVE_LOGS_DIR',
-  'AGENTS_OBSERVE_LOG_LEVEL',
+  'AGENT_WATCHER_SERVER_PORT',
+  'AGENT_WATCHER_API_BASE_URL',
+  'AGENT_WATCHER_PROJECT_SLUG',
+  'AGENT_WATCHER_DOCKER_CONTAINER_NAME',
+  'AGENT_WATCHER_DOCKER_IMAGE',
+  'AGENT_WATCHER_DATA_DIR',
+  'AGENT_WATCHER_LOGS_DIR',
+  'AGENT_WATCHER_LOG_LEVEL',
 ]
 
 let savedEnv
@@ -134,29 +134,29 @@ async function loadConfig(overrides) {
 }
 
 describe('config', () => {
-  it('uses AGENTS_OBSERVE namespace for env vars', async () => {
-    process.env.AGENTS_OBSERVE_SERVER_PORT = '9999'
+  it('uses AGENT_WATCHER namespace for env vars', async () => {
+    process.env.AGENT_WATCHER_SERVER_PORT = '9999'
     const cfg = await loadConfig()
     expect(cfg.serverPort).toBe('9999')
   })
 
-  it('defaults containerName to agents-observe', async () => {
+  it('defaults containerName to agent-watcher', async () => {
     const cfg = await loadConfig()
-    expect(cfg.containerName).toBe('agents-observe')
+    expect(cfg.containerName).toBe('agent-watcher')
   })
 
-  it('defaults API_ID to agents-observe', async () => {
+  it('defaults API_ID to agent-watcher', async () => {
     const cfg = await loadConfig()
-    expect(cfg.API_ID).toBe('agents-observe')
+    expect(cfg.API_ID).toBe('agent-watcher')
   })
 
-  it('derives dataDir from pluginDataDir when AGENTS_OBSERVE_DATA_DIR is unset', async () => {
+  it('derives dataDir from pluginDataDir when AGENT_WATCHER_DATA_DIR is unset', async () => {
     const cfg = await loadConfig()
     expect(cfg.dataDir).toBe(`${cfg.pluginDataDir}/data`)
   })
 
-  it('prefers AGENTS_OBSERVE_DATA_DIR over pluginDataDir', async () => {
-    process.env.AGENTS_OBSERVE_DATA_DIR = '/custom/data'
+  it('prefers AGENT_WATCHER_DATA_DIR over pluginDataDir', async () => {
+    process.env.AGENT_WATCHER_DATA_DIR = '/custom/data'
     const cfg = await loadConfig()
     expect(cfg.dataDir).toBe('/custom/data')
   })
@@ -168,9 +168,9 @@ describe('config', () => {
     expect(cfg.dataDir).toBe('/plugin/dir/data')
   })
 
-  it('falls back to $HOME/.agents-observe for pluginDataDir', async () => {
+  it('falls back to $HOME/.agent-watcher for pluginDataDir', async () => {
     const cfg = await loadConfig()
-    expect(cfg.pluginDataDir).toBe(`${process.env.HOME}/.agents-observe`)
+    expect(cfg.pluginDataDir).toBe(`${process.env.HOME}/.agent-watcher`)
   })
 
   it('derives logsDir from pluginDataDir', async () => {
@@ -178,14 +178,14 @@ describe('config', () => {
     expect(cfg.logsDir).toBe(`${cfg.pluginDataDir}/logs`)
   })
 
-  it('prefers AGENTS_OBSERVE_LOGS_DIR over pluginDataDir', async () => {
-    process.env.AGENTS_OBSERVE_LOGS_DIR = '/custom/logs'
+  it('prefers AGENT_WATCHER_LOGS_DIR over pluginDataDir', async () => {
+    process.env.AGENT_WATCHER_LOGS_DIR = '/custom/logs'
     const cfg = await loadConfig()
     expect(cfg.logsDir).toBe('/custom/logs')
   })
 
-  it('exposes logLevel from AGENTS_OBSERVE_LOG_LEVEL', async () => {
-    process.env.AGENTS_OBSERVE_LOG_LEVEL = 'trace'
+  it('exposes logLevel from AGENT_WATCHER_LOG_LEVEL', async () => {
+    process.env.AGENT_WATCHER_LOG_LEVEL = 'trace'
     const cfg = await loadConfig()
     expect(cfg.logLevel).toBe('trace')
   })
@@ -211,14 +211,14 @@ Replace the entire file `hooks/scripts/lib/config.mjs`:
 
 ```javascript
 // hooks/scripts/lib/config.mjs
-// Centralized config resolution for Agents Observe CLI and MCP server.
+// Centralized config resolution for AgentWatcher CLI and MCP server.
 // No dependencies - uses only Node.js built-ins.
 
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const pluginDataDir = process.env.CLAUDE_PLUGIN_DATA || `${process.env.HOME}/.agents-observe`
+const pluginDataDir = process.env.CLAUDE_PLUGIN_DATA || `${process.env.HOME}/.agent-watcher`
 const mcpPortFile = `${pluginDataDir}/mcp-port`
 
 function readMcpPort() {
@@ -244,11 +244,11 @@ function readVersion() {
  * Returns shared config. Accepts optional CLI overrides.
  */
 export function getConfig(overrides = {}) {
-  const serverPort = process.env.AGENTS_OBSERVE_SERVER_PORT || '4981'
+  const serverPort = process.env.AGENT_WATCHER_SERVER_PORT || '4981'
   const savedPort = readMcpPort()
   const apiBaseUrl =
     overrides.baseUrl ||
-    process.env.AGENTS_OBSERVE_API_BASE_URL ||
+    process.env.AGENT_WATCHER_API_BASE_URL ||
     (savedPort ? `http://127.0.0.1:${savedPort}/api` : `http://127.0.0.1:${serverPort}/api`)
   const baseOrigin = new URL(apiBaseUrl).origin
   const version = readVersion()
@@ -259,13 +259,13 @@ export function getConfig(overrides = {}) {
     baseOrigin,
     pluginDataDir,
     mcpPortFile,
-    logLevel: (process.env.AGENTS_OBSERVE_LOG_LEVEL || '').toLowerCase(),
-    logsDir: process.env.AGENTS_OBSERVE_LOGS_DIR || `${pluginDataDir}/logs`,
-    projectSlug: overrides.projectSlug || process.env.AGENTS_OBSERVE_PROJECT_SLUG || null,
-    containerName: process.env.AGENTS_OBSERVE_DOCKER_CONTAINER_NAME || 'agents-observe',
-    dockerImage: process.env.AGENTS_OBSERVE_DOCKER_IMAGE || `ghcr.io/simple10/agents-observe:${version ? `v${version}` : 'latest'}`,
-    dataDir: process.env.AGENTS_OBSERVE_DATA_DIR || `${pluginDataDir}/data`,
-    API_ID: 'agents-observe',
+    logLevel: (process.env.AGENT_WATCHER_LOG_LEVEL || '').toLowerCase(),
+    logsDir: process.env.AGENT_WATCHER_LOGS_DIR || `${pluginDataDir}/logs`,
+    projectSlug: overrides.projectSlug || process.env.AGENT_WATCHER_PROJECT_SLUG || null,
+    containerName: process.env.AGENT_WATCHER_DOCKER_CONTAINER_NAME || 'agent-watcher',
+    dockerImage: process.env.AGENT_WATCHER_DOCKER_IMAGE || `ghcr.io/akashsarkar101/agent-watcher:${version ? `v${version}` : 'latest'}`,
+    dataDir: process.env.AGENT_WATCHER_DATA_DIR || `${pluginDataDir}/data`,
+    API_ID: 'agent-watcher',
     expectedVersion: version,
   }
 }
@@ -283,7 +283,7 @@ Expected: All config tests pass.
 
 ```bash
 git add hooks/scripts/lib/config.mjs test/config.test.mjs
-git commit -m "refactor: rename config to AGENTS_OBSERVE namespace, fix dataDir to use pluginDataDir"
+git commit -m "refactor: rename config to AGENT_WATCHER namespace, fix dataDir to use pluginDataDir"
 ```
 
 ---
@@ -320,133 +320,133 @@ Mechanical find-and-replace across the remaining ~22 files. No behavior changes.
 - [ ] **Step 1: Rename in hooks scripts**
 
 In `hooks/scripts/lib/docker.mjs`, replace all occurrences:
-- `[claude-observe]` → `[agents-observe]` (log prefix, line 41)
-- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENTS_OBSERVE_SERVER_PORT` (lines 99, 115)
-- `CLAUDE_OBSERVE_DB_PATH` → `AGENTS_OBSERVE_DB_PATH` (lines 100, 116)
-- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENTS_OBSERVE_CLIENT_DIST_PATH` (lines 101, 117)
-- Header comment: `Claude Observe` → `Agents Observe` (line 2)
+- `[claude-observe]` → `[agent-watcher]` (log prefix, line 41)
+- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENT_WATCHER_SERVER_PORT` (lines 99, 115)
+- `CLAUDE_OBSERVE_DB_PATH` → `AGENT_WATCHER_DB_PATH` (lines 100, 116)
+- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENT_WATCHER_CLIENT_DIST_PATH` (lines 101, 117)
+- Header comment: `Claude Observe` → `AgentWatcher` (line 2)
 
 In `hooks/scripts/observe_cli.mjs`, replace all occurrences:
-- `CLAUDE_OBSERVE_ALLOW_LOCAL_CALLBACKS` → `AGENTS_OBSERVE_ALLOW_LOCAL_CALLBACKS` (line 30)
-- `CLAUDE_OBSERVE_PROJECT_SLUG` → `AGENTS_OBSERVE_PROJECT_SLUG` (line 92)
-- `[claude-observe]` → `[agents-observe]` (lines 65, 98)
-- `Claude Observe` → `Agents Observe` (lines 114, 117, 120)
-- Header comment: `Claude Observe` → `Agents Observe` (line 3)
+- `CLAUDE_OBSERVE_ALLOW_LOCAL_CALLBACKS` → `AGENT_WATCHER_ALLOW_LOCAL_CALLBACKS` (line 30)
+- `CLAUDE_OBSERVE_PROJECT_SLUG` → `AGENT_WATCHER_PROJECT_SLUG` (line 92)
+- `[claude-observe]` → `[agent-watcher]` (lines 65, 98)
+- `Claude Observe` → `AgentWatcher` (lines 114, 117, 120)
+- Header comment: `Claude Observe` → `AgentWatcher` (line 3)
 
 In `hooks/scripts/mcp_server.mjs`, replace all occurrences:
-- `CLAUDE_OBSERVE_SERVER_PERSIST` → `AGENTS_OBSERVE_SERVER_PERSIST` (line 11)
-- `[claude-observe]` → `[agents-observe]` (lines 17, 20)
-- `name: 'claude-observe'` → `name: 'agents-observe'` (line 55)
-- Header comment: `Claude Observe` → `Agents Observe` (line 3)
+- `CLAUDE_OBSERVE_SERVER_PERSIST` → `AGENT_WATCHER_SERVER_PERSIST` (line 11)
+- `[claude-observe]` → `[agent-watcher]` (lines 17, 20)
+- `name: 'claude-observe'` → `name: 'agent-watcher'` (line 55)
+- Header comment: `Claude Observe` → `AgentWatcher` (line 3)
 
 - [ ] **Step 2: Rename in server TypeScript files**
 
 In `app/server/src/index.ts`:
-- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENTS_OBSERVE_SERVER_PORT` (line 9)
+- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENT_WATCHER_SERVER_PORT` (line 9)
 
 In `app/server/src/app.ts`:
-- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENTS_OBSERVE_CLIENT_DIST_PATH` (lines 48-49)
+- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENT_WATCHER_CLIENT_DIST_PATH` (lines 48-49)
 
 In `app/server/src/websocket.ts`:
-- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENTS_OBSERVE_LOG_LEVEL` (line 5)
+- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENT_WATCHER_LOG_LEVEL` (line 5)
 
 In `app/server/src/storage/index.ts`:
-- `CLAUDE_OBSERVE_STORAGE_ADAPTER` → `AGENTS_OBSERVE_STORAGE_ADAPTER` (line 7)
-- `CLAUDE_OBSERVE_DB_PATH` → `AGENTS_OBSERVE_DB_PATH` (line 11)
+- `CLAUDE_OBSERVE_STORAGE_ADAPTER` → `AGENT_WATCHER_STORAGE_ADAPTER` (line 7)
+- `CLAUDE_OBSERVE_DB_PATH` → `AGENT_WATCHER_DB_PATH` (line 11)
 
 In `app/server/src/routes/health.ts`:
-- `const API_ID = 'claude-observe'` → `const API_ID = 'agents-observe'` (line 11)
-- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENTS_OBSERVE_LOG_LEVEL` (line 32)
+- `const API_ID = 'claude-observe'` → `const API_ID = 'agent-watcher'` (line 11)
+- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENT_WATCHER_LOG_LEVEL` (line 32)
 
 In `app/server/src/routes/events.ts`:
-- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENTS_OBSERVE_LOG_LEVEL` (line 18)
-- `CLAUDE_OBSERVE_PROJECT_SLUG` → `AGENTS_OBSERVE_PROJECT_SLUG` (line 95)
+- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENT_WATCHER_LOG_LEVEL` (line 18)
+- `CLAUDE_OBSERVE_PROJECT_SLUG` → `AGENT_WATCHER_PROJECT_SLUG` (line 95)
 
 In `app/server/src/routes/agents.ts`:
-- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENTS_OBSERVE_LOG_LEVEL` (line 8)
+- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENT_WATCHER_LOG_LEVEL` (line 8)
 
 In `app/server/src/routes/sessions.ts`:
-- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENTS_OBSERVE_LOG_LEVEL` (line 14)
+- `CLAUDE_OBSERVE_LOG_LEVEL` → `AGENT_WATCHER_LOG_LEVEL` (line 14)
 
 - [ ] **Step 3: Rename in client**
 
 In `app/client/vite.config.ts`:
-- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENTS_OBSERVE_SERVER_PORT` (line 6)
-- `CLAUDE_OBSERVE_CLIENT_PORT` → `AGENTS_OBSERVE_CLIENT_PORT` (line 7)
+- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENT_WATCHER_SERVER_PORT` (line 6)
+- `CLAUDE_OBSERVE_CLIENT_PORT` → `AGENT_WATCHER_CLIENT_PORT` (line 7)
 
 - [ ] **Step 4: Rename in Docker and config files**
 
 In `docker-compose.yml`, replace entire file:
 ```yaml
 services:
-  agents-observe:
+  agent-watcher:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: agents-observe
+    container_name: agent-watcher
     environment:
-      AGENTS_OBSERVE_SERVER_PORT: "${AGENTS_OBSERVE_SERVER_PORT:-4981}"
-      AGENTS_OBSERVE_DB_PATH: /data/observe.db
-      AGENTS_OBSERVE_CLIENT_DIST_PATH: /app/client/dist
-      AGENTS_OBSERVE_LOG_LEVEL: "${AGENTS_OBSERVE_LOG_LEVEL:-debug}"
+      AGENT_WATCHER_SERVER_PORT: "${AGENT_WATCHER_SERVER_PORT:-4981}"
+      AGENT_WATCHER_DB_PATH: /data/observe.db
+      AGENT_WATCHER_CLIENT_DIST_PATH: /app/client/dist
+      AGENT_WATCHER_LOG_LEVEL: "${AGENT_WATCHER_LOG_LEVEL:-debug}"
     ports:
-      - "${AGENTS_OBSERVE_SERVER_PORT:-4981}:${AGENTS_OBSERVE_SERVER_PORT:-4981}"
+      - "${AGENT_WATCHER_SERVER_PORT:-4981}:${AGENT_WATCHER_SERVER_PORT:-4981}"
     volumes:
-      - ${AGENTS_OBSERVE_DATA_DIR:-./data}:/data
+      - ${AGENT_WATCHER_DATA_DIR:-./data}:/data
 ```
 
 In `.env.example`, replace entire file:
 ```bash
 # Server
-AGENTS_OBSERVE_SERVER_PORT=4981   # Port used by local dev & docker container
-AGENTS_OBSERVE_LOG_LEVEL=debug    # debug | trace
-AGENTS_OBSERVE_DB_PATH=../../data/observe.db # Only relevant when running the local server, not used in docker
-# AGENTS_OBSERVE_DATA_DIR=./data # Local dir to bind mount into the docker container
-# AGENTS_OBSERVE_STORAGE_ADAPTER=sqlite
-# AGENTS_OBSERVE_CLIENT_DIST_PATH=       # Path to built client assets (production only)
+AGENT_WATCHER_SERVER_PORT=4981   # Port used by local dev & docker container
+AGENT_WATCHER_LOG_LEVEL=debug    # debug | trace
+AGENT_WATCHER_DB_PATH=../../data/observe.db # Only relevant when running the local server, not used in docker
+# AGENT_WATCHER_DATA_DIR=./data # Local dir to bind mount into the docker container
+# AGENT_WATCHER_STORAGE_ADAPTER=sqlite
+# AGENT_WATCHER_CLIENT_DIST_PATH=       # Path to built client assets (production only)
 
 # Client (Vite dev server)
-AGENTS_OBSERVE_CLIENT_PORT=5174          # Only relevant for local dev
+AGENT_WATCHER_CLIENT_PORT=5174          # Only relevant for local dev
 
 # Plugin / CLI overrides (optional)
-# AGENTS_OBSERVE_API_BASE_URL=http://127.0.0.1:4981/api   # Override API base URL used by observe_cli.mjs
-# AGENTS_OBSERVE_DOCKER_CONTAINER_NAME=agents-observe      # Docker container name
-# AGENTS_OBSERVE_DOCKER_IMAGE=ghcr.io/simple10/agents-observe:v1.0.0  # Docker image to pull/run
-# AGENTS_OBSERVE_LOGS_DIR=              # Override log directory (default: $CLAUDE_PLUGIN_DATA/logs)
+# AGENT_WATCHER_API_BASE_URL=http://127.0.0.1:4981/api   # Override API base URL used by observe_cli.mjs
+# AGENT_WATCHER_DOCKER_CONTAINER_NAME=agent-watcher      # Docker container name
+# AGENT_WATCHER_DOCKER_IMAGE=ghcr.io/akashsarkar101/agent-watcher:v1.0.0  # Docker image to pull/run
+# AGENT_WATCHER_LOGS_DIR=              # Override log directory (default: $CLAUDE_PLUGIN_DATA/logs)
 ```
 
 - [ ] **Step 5: Rename in justfile**
 
-In `justfile`, replace all `CLAUDE_OBSERVE` with `AGENTS_OBSERVE`:
-- Line 13: `CLAUDE_OBSERVE_SERVER_PORT` → `AGENTS_OBSERVE_SERVER_PORT`
-- Line 14: `CLAUDE_OBSERVE_CLIENT_PORT` → `AGENTS_OBSERVE_CLIENT_PORT`
-- Line 27: `claude-observe:local` → `agents-observe:local` (docker build tag)
+In `justfile`, replace all `CLAUDE_OBSERVE` with `AGENT_WATCHER`:
+- Line 13: `CLAUDE_OBSERVE_SERVER_PORT` → `AGENT_WATCHER_SERVER_PORT`
+- Line 14: `CLAUDE_OBSERVE_CLIENT_PORT` → `AGENT_WATCHER_CLIENT_PORT`
+- Line 27: `claude-observe:local` → `agent-watcher:local` (docker build tag)
 
 - [ ] **Step 6: Rename in start.mjs**
 
 In `start.mjs`:
-- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENTS_OBSERVE_SERVER_PORT` (lines 24, 33, 35)
-- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENTS_OBSERVE_CLIENT_DIST_PATH` (line 33)
+- `CLAUDE_OBSERVE_SERVER_PORT` → `AGENT_WATCHER_SERVER_PORT` (lines 24, 33, 35)
+- `CLAUDE_OBSERVE_CLIENT_DIST_PATH` → `AGENT_WATCHER_CLIENT_DIST_PATH` (line 33)
 
 - [ ] **Step 7: Rename in package.json and plugin metadata**
 
 In `package.json`:
-- `"name": "claude-observe"` → `"name": "agents-observe"`
+- `"name": "claude-observe"` → `"name": "agent-watcher"`
 
 In `.claude-plugin/plugin.json`:
-- `"name": "claude-observe"` → `"name": "agents-observe"`
+- `"name": "claude-observe"` → `"name": "agent-watcher"`
 
 In `.claude-plugin/marketplace.json`:
-- Both `"name": "claude-observe"` → `"name": "agents-observe"` (lines 2 and 8)
+- Both `"name": "claude-observe"` → `"name": "agent-watcher"` (lines 2 and 8)
 
 In `.mcp.json`:
-- `"claude-observe"` key → `"agents-observe"`
+- `"claude-observe"` key → `"agent-watcher"`
 
 In `.claude/settings.json`:
-- `"CLAUDE_OBSERVE_PROJECT_SLUG"` → `"AGENTS_OBSERVE_PROJECT_SLUG"`
+- `"CLAUDE_OBSERVE_PROJECT_SLUG"` → `"AGENT_WATCHER_PROJECT_SLUG"`
 
 In `settings.template.json`:
-- `"CLAUDE_OBSERVE_PROJECT_SLUG"` → `"AGENTS_OBSERVE_PROJECT_SLUG"`
+- `"CLAUDE_OBSERVE_PROJECT_SLUG"` → `"AGENT_WATCHER_PROJECT_SLUG"`
 
 - [ ] **Step 8: Verify no remaining references**
 
@@ -476,7 +476,7 @@ Expected: All existing tests pass.
 ```bash
 cd /Users/joe/Development/opik/agent-super-spy/claude-observe
 git add -A
-git commit -m "refactor: rename claude-observe to agents-observe across all files"
+git commit -m "refactor: rename claude-observe to agent-watcher across all files"
 ```
 
 ---
@@ -575,20 +575,20 @@ let savedLogLevel
 beforeEach(() => {
   testDir = join(tmpdir(), `logger-test-${Date.now()}`)
   mkdirSync(testDir, { recursive: true })
-  savedLogLevel = process.env.AGENTS_OBSERVE_LOG_LEVEL
+  savedLogLevel = process.env.AGENT_WATCHER_LOG_LEVEL
 })
 
 afterEach(() => {
   rmSync(testDir, { recursive: true, force: true })
-  if (savedLogLevel === undefined) delete process.env.AGENTS_OBSERVE_LOG_LEVEL
-  else process.env.AGENTS_OBSERVE_LOG_LEVEL = savedLogLevel
+  if (savedLogLevel === undefined) delete process.env.AGENT_WATCHER_LOG_LEVEL
+  else process.env.AGENT_WATCHER_LOG_LEVEL = savedLogLevel
 })
 
 async function makeLogger(level) {
   // createLogger reads config, so set env before importing
-  if (level) process.env.AGENTS_OBSERVE_LOG_LEVEL = level
-  else delete process.env.AGENTS_OBSERVE_LOG_LEVEL
-  process.env.AGENTS_OBSERVE_LOGS_DIR = testDir
+  if (level) process.env.AGENT_WATCHER_LOG_LEVEL = level
+  else delete process.env.AGENT_WATCHER_LOG_LEVEL
+  process.env.AGENT_WATCHER_LOGS_DIR = testDir
 
   // Fresh import each time
   const mod = await import('../hooks/scripts/lib/logger.mjs?' + Date.now())
@@ -678,7 +678,7 @@ Create `hooks/scripts/lib/logger.mjs`:
 
 ```javascript
 // hooks/scripts/lib/logger.mjs
-// Structured file + console logger for Agents Observe hooks.
+// Structured file + console logger for AgentWatcher hooks.
 // No dependencies - uses only Node.js built-ins.
 
 import { appendFileSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -735,25 +735,25 @@ export function createLogger(filename) {
   return {
     error(msg) {
       writeToFile('ERROR', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     warn(msg) {
       writeToFile('WARN', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     info(msg) {
       if (verbose) writeToFile('INFO', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     debug(msg) {
       if (!verbose) return
       writeToFile('DEBUG', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     trace(msg) {
       if (!verbose) return
       writeToFile('TRACE', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
   }
 }
@@ -799,7 +799,7 @@ const config = getConfig()
 const log = createLogger('mcp.log')
 ```
 
-Replace all `console.error(\`[agents-observe]` calls with logger calls:
+Replace all `console.error(\`[agent-watcher]` calls with logger calls:
 - Line 17 (`Failed to start server`): `log.error('Failed to start server')`
 - Line 20 (`Dashboard: ...`): `log.info(\`Dashboard: http://127.0.0.1:${actualPort}\`)`
 
@@ -818,12 +818,12 @@ const log = createLogger('cli.log')
 ```
 
 Replace log calls:
-- Line 65 (`Blocked callback`): `log.warn(\`Blocked callback: ${req.cmd} (not in AGENTS_OBSERVE_ALLOW_LOCAL_CALLBACKS)\`)`
+- Line 65 (`Blocked callback`): `log.warn(\`Blocked callback: ${req.cmd} (not in AGENT_WATCHER_ALLOW_LOCAL_CALLBACKS)\`)`
 - Line 98 (`Server unreachable`): `log.warn(\`Server unreachable at ${config.baseOrigin}: ${result.error}\`)`
 - Line 114 (`is running`): `log.info(...)` — but this is in `healthCommand()` which outputs to the user, so keep as `console.log` (stdout for user-facing output)
 - Lines 117, 120 (health errors): keep as `console.log` — user-facing output
 
-Only replace the `[agents-observe]` prefixed `console.warn`/`console.error` calls in the hook command path. Leave `healthCommand()` console.log calls as-is since they are user-facing output, not diagnostic logging.
+Only replace the `[agent-watcher]` prefixed `console.warn`/`console.error` calls in the hook command path. Leave `healthCommand()` console.log calls as-is since they are user-facing output, not diagnostic logging.
 
 - [ ] **Step 3: Run all tests**
 
@@ -938,7 +938,7 @@ Replace `hooks/scripts/lib/http.mjs`:
 
 ```javascript
 // hooks/scripts/lib/http.mjs
-// HTTP helpers for Agents Observe. No dependencies - Node.js built-ins only.
+// HTTP helpers for AgentWatcher. No dependencies - Node.js built-ins only.
 
 import { request } from 'node:http'
 import { request as httpsRequest } from 'node:https'
@@ -1037,7 +1037,7 @@ In `hooks/scripts/observe_cli.mjs`, modify the `hookCommand` function. Change th
 
     const envelope = { hook_payload: hookPayload, meta: { env: {} } }
     if (config.projectSlug) {
-      envelope.meta.env.AGENTS_OBSERVE_PROJECT_SLUG = config.projectSlug
+      envelope.meta.env.AGENT_WATCHER_PROJECT_SLUG = config.projectSlug
     }
 
     const result = await postJson(`${config.apiBaseUrl}/events`, envelope)
@@ -1070,7 +1070,7 @@ to:
 
     const envelope = { hook_payload: hookPayload, meta: { env: {} } }
     if (config.projectSlug) {
-      envelope.meta.env.AGENTS_OBSERVE_PROJECT_SLUG = config.projectSlug
+      envelope.meta.env.AGENT_WATCHER_PROJECT_SLUG = config.projectSlug
     }
 
     postJson(`${config.apiBaseUrl}/events`, envelope, { fireAndForget: true })
@@ -1145,7 +1145,7 @@ curl -s http://localhost:4981/api/health | python3 -m json.tool
 kill %1
 ```
 
-Expected: Health response shows `"id": "agents-observe"`.
+Expected: Health response shows `"id": "agent-watcher"`.
 
 - [ ] **Step 4: Send a test event**
 

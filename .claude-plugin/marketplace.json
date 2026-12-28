@@ -1,11 +1,11 @@
 {
-  "name": "agents-observe",
+  "name": "agent-watcher",
   "owner": {
     "name": "simple10"
   },
   "plugins": [
     {
-      "name": "agents-observe",
+      "name": "agent-watcher",
       "description": "Real-time observability dashboard for Claude Code agents",
       "source": "./"
     }

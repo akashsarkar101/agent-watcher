@@ -4,6 +4,7 @@ import { useRecentSessions } from '@/hooks/use-recent-sessions'
 import { useDbStats } from '@/hooks/use-db-stats'
 import { useProjects } from '@/hooks/use-projects'
 import { api, ApiError } from '@/lib/api-client'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { ProjectModal } from './project-modal'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -187,7 +188,7 @@ export function SessionsTab() {
         return false
       if (q) {
         const name = (s.slug || s.id).toLowerCase()
-        const cwd = typeof s.metadata?.cwd === 'string' ? s.metadata.cwd.toLowerCase() : ''
+        const cwd = (sessionCwdOf(s) ?? '').toLowerCase()
         if (!name.includes(q) && !cwd.includes(q)) return false
       }
       return true
@@ -580,7 +581,7 @@ function SessionRow({
   onOpenProject: () => void
 }) {
   const label = session.slug || session.id.slice(0, 8)
-  const cwd = typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null
+  const cwd = sessionCwdOf(session)
   const isActive = session.status === 'active'
   return (
     // Two grid rows: row 1 holds the regular columns, row 2 holds the

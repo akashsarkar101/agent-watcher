@@ -39,6 +39,7 @@ import { CollapsibleSection } from './sections/collapsible-section'
 import { TokenUsageSection } from './sections/token-usage-section'
 import { useAgents } from '@/hooks/use-agents'
 import { getStatsProvider } from './stats'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import type { Project, ParsedEvent } from '@/types'
 
 function formatRelativeTime(ts: number): string {
@@ -103,7 +104,7 @@ export function SessionEditModal() {
   if (!open) return null
 
   const label = session?.slug || session?.id.slice(0, 8) || ''
-  const cwd = typeof session?.metadata?.cwd === 'string' ? session.metadata.cwd : null
+  const cwd = sessionCwdOf(session)
   const jsonlPath = session?.transcriptPath || null
   const permissionMode =
     typeof session?.metadata?.permission_mode === 'string'
@@ -112,8 +113,15 @@ export function SessionEditModal() {
         ? session.metadata.permissionMode
         : null
   const permFlag = permissionMode ? ` --permission-mode ${permissionMode}` : ''
-  const resumeCmd = session ? `claude --resume ${session.id}${permFlag}` : null
-  const forkCmd = session ? `claude --fork-session --resume ${session.id}${permFlag}` : null
+  const isOpenCode = session?.agentClasses?.includes('opencode') ?? false
+  const resumeCmd = session
+    ? isOpenCode
+      ? `opencode --session ${session.id}`
+      : `claude --resume ${session.id}${permFlag}`
+    : null
+  // OpenCode has no fork-session equivalent — suppress the row.
+  const forkCmd =
+    session && !isOpenCode ? `claude --fork-session --resume ${session.id}${permFlag}` : null
 
   function copyToClipboard(field: string, text: string) {
     navigator.clipboard.writeText(text)
@@ -846,6 +854,10 @@ function SessionStats({ sessionId }: { sessionId: string }) {
       } else if (e.hookName === 'pre_llm_call') {
         const m = (e.payload as any)?.user_message
         if (typeof m === 'string') s.add(m)
+      } else if (e.hookName === 'session.inbox.enqueued') {
+        const p = e.payload as any
+        const t = p?.prompt ?? p?.text ?? p?.item?.payload?.text
+        if (typeof t === 'string') s.add(t)
       }
     }
     return s
@@ -928,8 +940,11 @@ function SessionStats({ sessionId }: { sessionId: string }) {
         (e) =>
           (e.hookName === 'UserPromptSubmit' ||
             e.hookName === 'UserPromptExpansion' ||
-            e.hookName === 'pre_llm_call') &&
+            e.hookName === 'pre_llm_call' ||
+            e.hookName === 'session.inbox.enqueued') &&
           ((e.payload as any)?.prompt === promptText ||
+            (e.payload as any)?.text === promptText ||
+            (e.payload as any)?.item?.payload?.text === promptText ||
             (e.payload as any)?.user_message === promptText),
       )
       if (ups.length === 0) return

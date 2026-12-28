@@ -1,12 +1,12 @@
-# Agents Observe
+# AgentWatcher
 
 Real-time observability dashboard for Claude Code agents. Captures every hook event and streams it to a live dashboard.
 
 ## Install as Plugin
 
 ```bash
-claude plugin marketplace add simple10/agents-observe
-claude plugin install agents-observe
+claude plugin marketplace add akashsarkar101/agent-watcher
+claude plugin install agent-watcher
 ```
 
 Restart Claude Code. The server auto-starts as a Docker container and the dashboard is at **http://localhost:4981**.
@@ -30,8 +30,8 @@ Restart Claude Code. The server auto-starts as a Docker container and the dashbo
 Requires [just](https://github.com/casey/just), [Node.js](https://nodejs.org/), and [Docker](https://www.docker.com/).
 
 ```bash
-git clone https://github.com/simple10/agents-observe.git
-cd agents-observe
+git clone https://github.com/akashsarkar101/agent-watcher.git
+cd agent-watcher
 just install   # install dependencies
 just start     # start server via Docker
 ```
@@ -46,7 +46,7 @@ For dev mode with hot reload: `just dev` (client at http://localhost:5174, API a
 |---------|-----|
 | Server not running | Run `/observe start` or restart Claude Code |
 | Docker not running | Start Docker Desktop, then `/observe start` |
-| Port conflict | Set `AGENTS_OBSERVE_SERVER_PORT=<port>` in `.env` |
+| Port conflict | Set `AGENT_WATCHER_SERVER_PORT=<port>` in `.env` |
 | Need diagnostics | Run `/observe debug` |
 | Database issues | Run `just db-reset` |
 

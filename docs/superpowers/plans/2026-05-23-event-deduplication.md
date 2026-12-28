@@ -660,7 +660,7 @@ The migration must safely add the column to a real existing database without bac
 - [ ] **Step 1: Snapshot an existing DB**
 
 ```bash
-cp /Users/joe/Development/ai-tools/observe/agents-observe/data/data/observe.db /tmp/observe-pre-dedup.db
+cp /Users/joe/Development/ai-tools/observe/agent-watcher/data/data/observe.db /tmp/observe-pre-dedup.db
 sqlite3 /tmp/observe-pre-dedup.db "PRAGMA table_info('events');" | grep signature_hash || echo "PRE: no signature_hash"
 sqlite3 /tmp/observe-pre-dedup.db "SELECT COUNT(*) FROM events;"
 ```
@@ -672,7 +672,7 @@ Expected: `PRE: no signature_hash`, plus a positive row count.
 Run a one-shot script via Node:
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/server && node --input-type=module -e "
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/server && node --input-type=module -e "
 import('./src/storage/sqlite-adapter.ts').then(async ({ SqliteAdapter }) => {
   const s = new SqliteAdapter('/tmp/observe-pre-dedup.db')
   await s.healthCheck()
@@ -707,7 +707,7 @@ rm /tmp/observe-pre-dedup.db
 - [ ] **Step 1: Run `just check`**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe && just check
+cd /Users/joe/Development/ai-tools/observe/agent-watcher && just check
 ```
 
 Expected: all tests pass, format clean, client build green.

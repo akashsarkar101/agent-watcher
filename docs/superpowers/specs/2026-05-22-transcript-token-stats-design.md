@@ -38,7 +38,7 @@ Per-call drill-down is **out of scope for v1's UI** but the API returns the data
 Single user-facing flag:
 
 ```
-AGENTS_OBSERVE_TRANSCRIPT_STATS=1
+AGENT_WATCHER_TRANSCRIPT_STATS=1
 ```
 
 When set, the feature is enabled. When unset (default), the endpoint returns 404 with `{ disabled: true }` and the UI renders the disabled-state message.
@@ -49,8 +49,8 @@ When set, the feature is enabled. When unset (default), the endpoint returns 404
 
 1. A read-only bind mount, narrowed to the projects subtree to minimize blast radius (transcripts only — not credentials, settings, MCP config, etc.): `-v $HOME/.claude/projects:/host/.claude/projects:ro`.
 2. Env vars that tell the server how to translate host paths into the mounted path:
-   - `AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE=$HOME/.claude/projects` (e.g., `/Users/joe/.claude/projects`)
-   - `AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE=/host/.claude/projects`
+   - `AGENT_WATCHER_TRANSCRIPT_HOST_BASE=$HOME/.claude/projects` (e.g., `/Users/joe/.claude/projects`)
+   - `AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE=/host/.claude/projects`
 
 Translation rule (server-side): trim any trailing slash off `HOST_BASE` at boot (defensive — `$HOME=/Users/joe/` is rare but legal). Then, given a `transcript_path` whose value equals `${HOST_BASE}` or starts with `${HOST_BASE}/`, replace that prefix with `${CONTAINER_BASE}` (preserving the slash). The trailing-slash check matters — otherwise `/Users/joe/.claude/projects-other/...` would falsely match `/Users/joe/.claude/projects`. Other paths are returned unchanged. If translation produces a path that doesn't exist on disk, the endpoint returns a "file not found" failure; if it exists but isn't readable (EACCES, e.g., container UID mismatch with host-side file mode 600), it returns a distinct "file unreadable" failure (see API section).
 
@@ -136,7 +136,7 @@ GET /api/sessions/:sessionId/transcript-stats
 **Feature disabled (404):**
 
 ```json
-{ "error": "disabled", "message": "Transcript parsing not enabled. Set AGENTS_OBSERVE_TRANSCRIPT_STATS=1." }
+{ "error": "disabled", "message": "Transcript parsing not enabled. Set AGENT_WATCHER_TRANSCRIPT_STATS=1." }
 ```
 
 **Session not found / no transcript_path captured (404):**

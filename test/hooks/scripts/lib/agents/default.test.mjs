@@ -97,7 +97,7 @@ describe('default.buildHookEvent', () => {
     expect(envelope.flags?.startsNotification).toBe(true)
   })
 
-  it('honors AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS override', () => {
+  it('honors AGENT_WATCHER_NOTIFICATION_ON_EVENTS override', () => {
     // Custom list → only listed events flag startsNotification.
     const optIn = { notificationOnEvents: ['CustomEvent'] }
     const a = buildHookEvent(optIn, makeLog(), {
@@ -170,8 +170,8 @@ describe('default.buildHookEvent', () => {
 })
 
 describe('default.buildEnv', () => {
-  it('returns an object with AGENTS_OBSERVE_PROJECT_SLUG when configured', () => {
-    expect(buildEnv({ projectSlug: 'p' })).toEqual({ AGENTS_OBSERVE_PROJECT_SLUG: 'p' })
+  it('returns an object with AGENT_WATCHER_PROJECT_SLUG when configured', () => {
+    expect(buildEnv({ projectSlug: 'p' })).toEqual({ AGENT_WATCHER_PROJECT_SLUG: 'p' })
   })
 
   it('returns an empty object when no slug', () => {

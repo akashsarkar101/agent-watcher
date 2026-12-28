@@ -10,7 +10,7 @@ Claude Code recently added the `StructuredOutput` tool, used by workflow subagen
 schema-defined data. It fires the usual tool lifecycle hooks: `PreToolUse`,
 `PostToolUse`, and `PostToolUseFailure`.
 
-In agents-observe these events currently fall through to the generic `default`
+In agent-watcher these events currently fall through to the generic `default`
 tool handling: the row summary uses `tool_input.description || command || query`
 (none of which exist), and the detail view dumps the payload as raw JSON. The
 result is empty/uninformative rows and a wall of JSON in the detail panel.

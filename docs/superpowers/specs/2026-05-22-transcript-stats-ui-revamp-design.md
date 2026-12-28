@@ -148,7 +148,7 @@ Wording per case:
 
 | Case | Wording |
 |---|---|
-| Feature flag off | "Session transcript parsing isn't enabled — set `AGENTS_OBSERVE_TRANSCRIPT_STATS=1` to see models and token usage." |
+| Feature flag off | "Session transcript parsing isn't enabled — set `AGENT_WATCHER_TRANSCRIPT_STATS=1` to see models and token usage." |
 | No transcript path on session | "Session transcript not available — models and token usage info not available for this session." |
 | Transcript file missing on disk | "Session transcript file not found — models and token usage info not available." |
 | Transcript exists but unreadable (EACCES) | "Session transcript exists but isn't readable by the server — check the bind-mount permissions." |

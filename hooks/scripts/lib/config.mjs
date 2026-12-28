@@ -1,5 +1,5 @@
 // hooks/scripts/lib/config.mjs
-// Centralized config resolution for Agents Observe CLI and MCP server.
+// Centralized config resolution for AgentWatcher CLI and MCP server.
 // No dependencies - uses only Node.js built-ins.
 
 import { resolve, dirname } from 'node:path'
@@ -22,17 +22,17 @@ const installDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../')
  */
 export function getConfig(overrides = {}) {
   /** Name of plugin to use for validating CLAUDE_PLUGIN_* env vars at runtime */
-  const pluginName = 'agents-observe'
+  const pluginName = 'agent-watcher'
   /** True when claude is running the scripts as via plugin hooks or mcp */
   const isPlugin = !!process.env.CLAUDE_PLUGIN_DATA
 
   /** Runtime used by start scripts: docker | local | dev */
-  const runtime = overrides.runtime || process.env.AGENTS_OBSERVE_RUNTIME || 'docker'
+  const runtime = overrides.runtime || process.env.AGENT_WATCHER_RUNTIME || 'docker'
   /** True when running in dev mode (hot reload, vite client) */
   const isDevRuntime = runtime === 'dev'
   /** Shutdown delay in ms. 0 or negative disables auto-shutdown. Default 30s. */
   const shutdownDelayMs = parseInt(
-    overrides.shutdownDelayMs || process.env.AGENTS_OBSERVE_SHUTDOWN_DELAY_MS || '30000',
+    overrides.shutdownDelayMs || process.env.AGENT_WATCHER_SHUTDOWN_DELAY_MS || '30000',
     10,
   )
 
@@ -53,7 +53,7 @@ export function getConfig(overrides = {}) {
   // Resolve the data root dir.
   //
   // Order of precedence:
-  //   1. AGENTS_OBSERVE_LOCAL_DATA_ROOT — explicit user override. No
+  //   1. AGENT_WATCHER_LOCAL_DATA_ROOT — explicit user override. No
   //      migration runs in this case; the user has told us where to look.
   //   2. CLAUDE_PLUGIN_DATA (validated via resolvePluginDataDir) — we're
   //      running as a Claude plugin. resolvePluginDataDir defends against
@@ -68,7 +68,7 @@ export function getConfig(overrides = {}) {
   // override) we throw rather than falling back to installDir/data —
   // that path lives under the version-scoped plugin cache and would
   // silently reintroduce #17.
-  const userDataRoot = overrides.localDataRootDir || process.env.AGENTS_OBSERVE_LOCAL_DATA_ROOT
+  const userDataRoot = overrides.localDataRootDir || process.env.AGENT_WATCHER_LOCAL_DATA_ROOT
   const usingDefaultDataDir = !userDataRoot
 
   let localDataRootDir
@@ -83,7 +83,7 @@ export function getConfig(overrides = {}) {
     } else {
       throw new Error(
         'Cannot resolve data dir: HOME is not set, no CLAUDE_PLUGIN_DATA, ' +
-          'and AGENTS_OBSERVE_LOCAL_DATA_ROOT is not set.',
+          'and AGENT_WATCHER_LOCAL_DATA_ROOT is not set.',
       )
     }
   }
@@ -91,23 +91,23 @@ export function getConfig(overrides = {}) {
   const dataDir = `${localDataRootDir}/data`
 
   const serverPortFile = `${localDataRootDir}/${serverPortFileName}`
-  const serverPort = overrides.serverPort || process.env.AGENTS_OBSERVE_SERVER_PORT || '4981'
+  const serverPort = overrides.serverPort || process.env.AGENT_WATCHER_SERVER_PORT || '4981'
   const savedPort = readServerPortFile(serverPortFile)
-  const customApiBaseUrl = overrides.baseUrl || process.env.AGENTS_OBSERVE_API_BASE_URL || null
+  const customApiBaseUrl = overrides.baseUrl || process.env.AGENT_WATCHER_API_BASE_URL || null
   const apiBaseUrl =
     customApiBaseUrl ||
     (savedPort ? `http://127.0.0.1:${savedPort}/api` : `http://127.0.0.1:${serverPort}/api`)
   const baseOrigin = new URL(apiBaseUrl).origin
   const version = readVersionFile(tmpConfig)
   const dockerImage =
-    process.env.AGENTS_OBSERVE_DOCKER_IMAGE ||
-    `ghcr.io/simple10/agents-observe:${version ? `v${version}` : 'latest'}`
+    process.env.AGENT_WATCHER_DOCKER_IMAGE ||
+    `ghcr.io/akashsarkar101/agent-watcher:${version ? `v${version}` : 'latest'}`
 
   // Notification trigger list. Three states — preserve the distinction:
   //   undefined  → agent-lib falls back to its default (['Notification'])
   //   []         → user opted out of all bells (explicit empty env var)
   //   [names...] → explicit list
-  const rawNotificationOnEvents = process.env.AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS
+  const rawNotificationOnEvents = process.env.AGENT_WATCHER_NOTIFICATION_ON_EVENTS
   const notificationOnEvents =
     rawNotificationOnEvents === undefined
       ? undefined
@@ -116,7 +116,7 @@ export function getConfig(overrides = {}) {
           .map((s) => s.trim())
           .filter(Boolean)
 
-  const allowedCallbacksRaw = (process.env.AGENTS_OBSERVE_ALLOW_LOCAL_CALLBACKS ?? 'all').trim()
+  const allowedCallbacksRaw = (process.env.AGENT_WATCHER_ALLOW_LOCAL_CALLBACKS ?? 'all').trim()
   const allowedCallbacks = new Set(
     allowedCallbacksRaw.toLowerCase() === 'all'
       ? ALL_CALLBACK_HANDLERS
@@ -134,12 +134,12 @@ export function getConfig(overrides = {}) {
   //
   // Default 'auto': detect via selinuxfs (present on enforcing AND permissive
   // hosts; absent on non-SELinux systems and Docker Desktop / Mac / Windows /
-  // WSL, so the option is never emitted there). AGENTS_OBSERVE_SELINUX_RELABEL
+  // WSL, so the option is never emitted there). AGENT_WATCHER_SELINUX_RELABEL
   // forces it on/off — e.g. off for users who don't want their ~/.claude and
   // ~/.codex transcript dirs relabeled.
   const selinuxRelabelSetting = (
     overrides.selinuxRelabel ??
-    process.env.AGENTS_OBSERVE_SELINUX_RELABEL ??
+    process.env.AGENT_WATCHER_SELINUX_RELABEL ??
     'auto'
   )
     .toString()
@@ -167,23 +167,23 @@ export function getConfig(overrides = {}) {
     /**
      * Host interface the server is published on. Loopback by default so the
      * unauthenticated dashboard/WebSocket is not exposed beyond the local
-     * machine (GitHub issue #22). Set AGENTS_OBSERVE_BIND=0.0.0.0 to allow
+     * machine (GitHub issue #22). Set AGENT_WATCHER_BIND=0.0.0.0 to allow
      * LAN access. In docker this is the host side of the `-p` mapping; in
      * local/dev it's passed to the server as the listen host.
      */
-    serverBindHost: overrides.bindHost || process.env.AGENTS_OBSERVE_BIND || '127.0.0.1',
+    serverBindHost: overrides.bindHost || process.env.AGENT_WATCHER_BIND || '127.0.0.1',
     /**
-     * Raw AGENTS_OBSERVE_CORS_ORIGINS value: a comma-separated allowlist, or
+     * Raw AGENT_WATCHER_CORS_ORIGINS value: a comma-separated allowlist, or
      * `*` to allow any origin. Empty/unset → the server defaults to
      * reflecting loopback origins only. Passed through to the server env.
      */
-    corsOrigins: overrides.corsOrigins || process.env.AGENTS_OBSERVE_CORS_ORIGINS || '',
+    corsOrigins: overrides.corsOrigins || process.env.AGENT_WATCHER_CORS_ORIGINS || '',
     apiBaseUrl,
     hasCustomApiUrl: !!customApiBaseUrl,
     baseOrigin,
     localDataRootDir,
     /**
-     * True when AGENTS_OBSERVE_LOCAL_DATA_ROOT is not set, so the dataDir
+     * True when AGENT_WATCHER_LOCAL_DATA_ROOT is not set, so the dataDir
      * was chosen by our own default-resolution logic. Migration from
      * legacy locations only runs in this mode — when the user has set an
      * explicit path, we leave it alone.
@@ -191,9 +191,9 @@ export function getConfig(overrides = {}) {
     usingDefaultDataDir,
 
     clientPort:
-      process.env.AGENTS_OBSERVE_DEV_CLIENT_PORT || (runtime === 'dev' ? '5174' : serverPort),
+      process.env.AGENT_WATCHER_DEV_CLIENT_PORT || (runtime === 'dev' ? '5174' : serverPort),
 
-    agentClass: overrides.agentClass || process.env.AGENTS_OBSERVE_AGENT_CLASS || 'claude-code',
+    agentClass: overrides.agentClass || process.env.AGENT_WATCHER_AGENT_CLASS || 'claude-code',
 
     /**
      * Hook events that should stamp `meta.isNotification: true` on the
@@ -203,31 +203,29 @@ export function getConfig(overrides = {}) {
     notificationOnEvents,
 
     cliPath: resolve(installDir, './hooks/scripts/observe_cli.mjs'),
-    logLevel: (overrides.logLevel || process.env.AGENTS_OBSERVE_LOG_LEVEL || 'warn').toLowerCase(),
-    logsDir: resolve(installDir, process.env.AGENTS_OBSERVE_LOGS_DIR || `${localDataRootDir}/logs`),
+    logLevel: (overrides.logLevel || process.env.AGENT_WATCHER_LOG_LEVEL || 'warn').toLowerCase(),
+    logsDir: resolve(installDir, process.env.AGENT_WATCHER_LOGS_DIR || `${localDataRootDir}/logs`),
 
     /** Allowed server callbacks array */
     allowedCallbacks,
 
-    projectSlug: overrides.projectSlug || process.env.AGENTS_OBSERVE_PROJECT_SLUG || null,
+    projectSlug: overrides.projectSlug || process.env.AGENT_WATCHER_PROJECT_SLUG || null,
     containerName:
-      overrides.containerName ||
-      process.env.AGENTS_OBSERVE_DOCKER_CONTAINER_NAME ||
-      'agents-observe',
+      overrides.containerName || process.env.AGENT_WATCHER_DOCKER_CONTAINER_NAME || 'agent-watcher',
     dockerImage,
 
     /* Local dir used to store sqlite database */
     dataDir,
     databaseFileName: 'observe.db',
 
-    API_ID: 'agents-observe',
-    dockerLabel: 'simple10-agents-observe.managed',
+    API_ID: 'agent-watcher',
+    dockerLabel: 'akashsarkar101-agent-watcher.managed',
     /** True when docker bind mounts should carry the SELinux `z` relabel option (issue #20). */
     selinuxRelabel,
     expectedVersion: version,
 
     /** Max ms to wait for server startup in hook-autostart before returning a timeout message */
-    hookStartupTimeout: parseInt(process.env.AGENTS_OBSERVE_HOOK_STARTUP_TIMEOUT || '30000', 10),
+    hookStartupTimeout: parseInt(process.env.AGENT_WATCHER_HOOK_STARTUP_TIMEOUT || '30000', 10),
 
     /**
      * Maximum base64-encoded image data size (in chars) kept in the
@@ -237,15 +235,15 @@ export function getConfig(overrides = {}) {
      * balloon the event DB. Set to 0 to disable redaction entirely.
      */
     maxImageDataChars: parseInt(
-      overrides.maxImageDataChars || process.env.AGENTS_OBSERVE_MAX_IMAGE_DATA_CHARS || '50000',
+      overrides.maxImageDataChars || process.env.AGENT_WATCHER_MAX_IMAGE_DATA_CHARS || '50000',
       10,
     ),
 
     /* Test harness only — skip `docker pull` when image is pre-loaded. See docs/plans/_queued/spec-fresh-install-test-harness.md */
-    testSkipPull: overrides.testSkipPull || process.env.AGENTS_OBSERVE_TEST_SKIP_PULL === '1',
+    testSkipPull: overrides.testSkipPull || process.env.AGENT_WATCHER_TEST_SKIP_PULL === '1',
 
     /** When true, the server exposes /api/sessions/:id/transcript-stats and (in docker mode) the container bind-mounts each agent class's session dir read-only. On by default; set to '0' to disable. */
-    transcriptStatsEnabled: process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS !== '0',
+    transcriptStatsEnabled: process.env.AGENT_WATCHER_TRANSCRIPT_STATS !== '0',
 
     /**
      * Host paths to bind-mount when transcript stats are enabled. One
@@ -254,10 +252,9 @@ export function getConfig(overrides = {}) {
      * non-standard installs can override either via env vars.
      */
     transcriptClaudeHost:
-      process.env.AGENTS_OBSERVE_TRANSCRIPT_CLAUDE_HOST_BASE ||
-      resolve(homeDir, '.claude/projects'),
+      process.env.AGENT_WATCHER_TRANSCRIPT_CLAUDE_HOST_BASE || resolve(homeDir, '.claude/projects'),
     transcriptCodexHost:
-      process.env.AGENTS_OBSERVE_TRANSCRIPT_CODEX_HOST_BASE || resolve(homeDir, '.codex/sessions'),
+      process.env.AGENT_WATCHER_TRANSCRIPT_CODEX_HOST_BASE || resolve(homeDir, '.codex/sessions'),
 
     serverPortFile,
 
@@ -273,8 +270,8 @@ export function getServerEnv(config) {
   const isDocker = config.runtime === 'docker'
 
   return {
-    AGENTS_OBSERVE_SERVER_PORT: isDocker ? '4981' : config.serverPort,
-    AGENTS_OBSERVE_DB_PATH: isDocker
+    AGENT_WATCHER_SERVER_PORT: isDocker ? '4981' : config.serverPort,
+    AGENT_WATCHER_DB_PATH: isDocker
       ? `/data/${config.databaseFileName}`
       : resolve(config.dataDir, config.databaseFileName),
     // Host-side bind mount target for the DB. In docker mode the server
@@ -282,39 +279,39 @@ export function getServerEnv(config) {
     // where the DB lives on their machine, not /data/observe.db inside
     // the container. Unset in local mode (DB_PATH already is the host
     // path) — server falls back to DB_PATH.
-    AGENTS_OBSERVE_HOST_DB_PATH: isDocker ? resolve(config.dataDir, config.databaseFileName) : '',
-    AGENTS_OBSERVE_CLIENT_DIST_PATH: config.isDevRuntime
+    AGENT_WATCHER_HOST_DB_PATH: isDocker ? resolve(config.dataDir, config.databaseFileName) : '',
+    AGENT_WATCHER_CLIENT_DIST_PATH: config.isDevRuntime
       ? '' // vite dev server serves the client
       : isDocker
         ? '/app/client/dist'
         : resolve(config.installDir, 'app/client/dist'),
-    AGENTS_OBSERVE_LOG_LEVEL: config.logLevel,
-    AGENTS_OBSERVE_RUNTIME: isDocker ? 'docker' : 'local',
+    AGENT_WATCHER_LOG_LEVEL: config.logLevel,
+    AGENT_WATCHER_RUNTIME: isDocker ? 'docker' : 'local',
     // Interface the server binds to. In docker the container must listen on
     // 0.0.0.0 — the host-side `-p ${bindHost}:...` mapping is what enforces
     // the loopback boundary. In local/dev the server binds the configured
     // host directly, defaulting to loopback. See GitHub issue #22.
-    AGENTS_OBSERVE_BIND_HOST: isDocker ? '0.0.0.0' : config.serverBindHost,
-    AGENTS_OBSERVE_RUNTIME_DEV: config.isDevRuntime ? '1' : '',
-    AGENTS_OBSERVE_SHUTDOWN_DELAY_MS: String(config.shutdownDelayMs),
-    ...(config.isDevRuntime && { AGENTS_OBSERVE_DEV_CLIENT_PORT: config.clientPort }),
-    AGENTS_OBSERVE_STORAGE_ADAPTER: 'sqlite',
-    AGENTS_OBSERVE_TRANSCRIPT_STATS: config.transcriptStatsEnabled ? '1' : '0',
+    AGENT_WATCHER_BIND_HOST: isDocker ? '0.0.0.0' : config.serverBindHost,
+    AGENT_WATCHER_RUNTIME_DEV: config.isDevRuntime ? '1' : '',
+    AGENT_WATCHER_SHUTDOWN_DELAY_MS: String(config.shutdownDelayMs),
+    ...(config.isDevRuntime && { AGENT_WATCHER_DEV_CLIENT_PORT: config.clientPort }),
+    AGENT_WATCHER_STORAGE_ADAPTER: 'sqlite',
+    AGENT_WATCHER_TRANSCRIPT_STATS: config.transcriptStatsEnabled ? '1' : '0',
     // Per-agent-class bind mounts. Host paths are user-overridable (in
     // case CLI install lives somewhere non-default); container paths
     // are fixed because docker.mjs only knows to mount these specific
     // container-side locations.
-    AGENTS_OBSERVE_TRANSCRIPT_CLAUDE_HOST_BASE:
+    AGENT_WATCHER_TRANSCRIPT_CLAUDE_HOST_BASE:
       isDocker && config.transcriptStatsEnabled ? config.transcriptClaudeHost : '',
-    AGENTS_OBSERVE_TRANSCRIPT_CLAUDE_CONTAINER_BASE:
+    AGENT_WATCHER_TRANSCRIPT_CLAUDE_CONTAINER_BASE:
       isDocker && config.transcriptStatsEnabled ? '/host/.claude/projects' : '',
-    AGENTS_OBSERVE_TRANSCRIPT_CODEX_HOST_BASE:
+    AGENT_WATCHER_TRANSCRIPT_CODEX_HOST_BASE:
       isDocker && config.transcriptStatsEnabled ? config.transcriptCodexHost : '',
-    AGENTS_OBSERVE_TRANSCRIPT_CODEX_CONTAINER_BASE:
+    AGENT_WATCHER_TRANSCRIPT_CODEX_CONTAINER_BASE:
       isDocker && config.transcriptStatsEnabled ? '/host/.codex/sessions' : '',
     // Only forward the CORS allowlist when the user set one; otherwise leave
     // it unset so the server applies its loopback-reflect default.
-    ...(config.corsOrigins ? { AGENTS_OBSERVE_CORS_ORIGINS: config.corsOrigins } : {}),
+    ...(config.corsOrigins ? { AGENT_WATCHER_CORS_ORIGINS: config.corsOrigins } : {}),
   }
 }
 
@@ -324,8 +321,8 @@ export function getServerEnv(config) {
  */
 export function getClientEnv(config) {
   return {
-    AGENTS_OBSERVE_SERVER_PORT: config.serverPort,
-    AGENTS_OBSERVE_DEV_CLIENT_PORT: process.env.AGENTS_OBSERVE_DEV_CLIENT_PORT || '5174',
+    AGENT_WATCHER_SERVER_PORT: config.serverPort,
+    AGENT_WATCHER_DEV_CLIENT_PORT: process.env.AGENT_WATCHER_DEV_CLIENT_PORT || '5174',
   }
 }
 

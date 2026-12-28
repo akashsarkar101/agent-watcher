@@ -1,12 +1,12 @@
 {
-  "name": "agents-observe",
+  "name": "agent-watcher",
   "version": "0.9.12",
   "description": "Real-time observability dashboard for Claude Code agents",
   "author": {
     "name": "simple10"
   },
-  "homepage": "https://github.com/simple10/agents-observe",
-  "repository": "https://github.com/simple10/agents-observe",
+  "homepage": "https://github.com/akashsarkar101/agent-watcher",
+  "repository": "https://github.com/akashsarkar101/agent-watcher",
   "license": "MIT",
   "keywords": [
     "observability",

@@ -2,7 +2,7 @@
 
 **Status:** Draft
 **Date:** 2026-05-11
-**Related:** [GitHub issue #12](https://github.com/simple10/agents-observe/issues/12) — Auto-labeling system
+**Related:** [GitHub issue #12](https://github.com/akashsarkar101/agent-watcher/issues/12) — Auto-labeling system
 
 ## Summary
 

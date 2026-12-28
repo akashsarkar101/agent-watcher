@@ -4,6 +4,7 @@ import { api } from '@/lib/api-client'
 import { useUIStore } from '@/stores/ui-store'
 import { useEvents } from '@/hooks/use-events'
 import { CopyButton } from '@/components/shared/copy-button'
+import { sessionCwdOf } from '@/lib/session-cwd'
 
 export function SessionBreadcrumb() {
   const { selectedSessionId, selectedProjectId, setSelectedSessionId, dedupEnabled, openSettings } =
@@ -22,10 +23,18 @@ export function SessionBreadcrumb() {
   // is a first-class route (`#/_/<id>`) and still needs its breadcrumb + name.
   if (!selectedSessionId || !session) return null
 
-  // Extract cwd from the first SessionStart event. Per the new wire
-  // shape we filter by `hookName` (subtype is derived client-side).
-  const sessionStartEvent = events?.find((e) => e.hookName === 'SessionStart')
-  const cwd = (sessionStartEvent?.payload as Record<string, any>)?.cwd as string | undefined
+  // Extract cwd: session startCwd (OpenCode) / metadata, else the first
+  // SessionStart (Claude Code) or session.created (OpenCode) event.
+  const sessionStartEvent = events?.find(
+    (e) => e.hookName === 'SessionStart' || e.hookName === 'session.created',
+  )
+  const sessionStartPayload = sessionStartEvent?.payload as Record<string, any> | undefined
+  const cwd =
+    sessionCwdOf(session) ??
+    (typeof sessionStartPayload?.cwd === 'string' ? sessionStartPayload.cwd : undefined) ??
+    (typeof sessionStartPayload?.location?.directory === 'string'
+      ? sessionStartPayload.location.directory
+      : undefined)
 
   // No project → the crumb returns to the dashboard rather than a project page.
   const hasProject = selectedProjectId != null

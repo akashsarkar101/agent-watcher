@@ -55,7 +55,7 @@ describe('codex.getSessionInfo', () => {
           git: {
             commit_hash: 'abc',
             branch: 'feat/agent-class-support',
-            repository_url: 'git@github.com:simple10/agents-observe.git',
+            repository_url: 'git@github.com:akashsarkar101/agent-watcher.git',
           },
         },
       },
@@ -65,7 +65,7 @@ describe('codex.getSessionInfo', () => {
       slug: null,
       git: {
         branch: 'feat/agent-class-support',
-        repository_url: 'git@github.com:simple10/agents-observe.git',
+        repository_url: 'git@github.com:akashsarkar101/agent-watcher.git',
       },
     })
     rmSync(dir, { recursive: true, force: true })
@@ -213,7 +213,7 @@ describe('codex.buildHookEvent', () => {
 
 describe('codex.buildEnv', () => {
   it('mirrors the default lib buildEnv', () => {
-    expect(buildEnv({ projectSlug: 'p' })).toEqual({ AGENTS_OBSERVE_PROJECT_SLUG: 'p' })
+    expect(buildEnv({ projectSlug: 'p' })).toEqual({ AGENT_WATCHER_PROJECT_SLUG: 'p' })
     expect(buildEnv({})).toEqual({})
   })
 })

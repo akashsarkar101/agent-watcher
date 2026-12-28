@@ -318,7 +318,7 @@ describe('SqliteAdapter — sessions', () => {
   })
 
   test('v1→v2 rebuild backfills start_cwd from metadata.cwd', async () => {
-    const tmpPath = `${tmpdir()}/agents-observe-rebuild-${Date.now()}-${Math.random()}.db`
+    const tmpPath = `${tmpdir()}/agent-watcher-rebuild-${Date.now()}-${Math.random()}.db`
     try {
       // Build a fake v1-shape sessions table directly so the constructor's
       // table-rebuild fires (gated by sessionsHasStatus). The rebuild
@@ -1608,6 +1608,37 @@ describe('filters', () => {
     const tools = await adapter.getFilterById('default-tools')
     expect(tools?.name).toBe('My Tools')
     expect(tools?.enabled).toBe(false)
+  })
+
+  test('seed sync upgrades untouched defaults to OpenCode-inclusive patterns, preserves customized + enabled', async () => {
+    const adapter = new SqliteAdapter(':memory:')
+    await adapter.seedDefaultFilters()
+
+    // Simulate a pre-OpenCode install: roll default-prompts back to its
+    // legacy patterns (and disable it), and customize default-tools.
+    const db = (
+      adapter as unknown as { db: { prepare: (s: string) => { run: (...a: unknown[]) => void } } }
+    ).db
+    db.prepare(`UPDATE filters SET patterns = ? WHERE id = 'default-prompts'`).run(
+      JSON.stringify([{ target: 'hook', regex: '^(UserPromptSubmit|UserPromptExpansion)$' }]),
+    )
+    await adapter.updateFilter('default-prompts', { enabled: false })
+    await adapter.updateFilter('default-tools', { name: 'My Tools' })
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(adapter as any).installMissingSeedDefaults()
+
+    const prompts = await adapter.getFilterById('default-prompts')
+    expect(prompts?.patterns).toEqual([
+      {
+        target: 'hook',
+        regex: '^(UserPromptSubmit|UserPromptExpansion|session\\.inbox\\.enqueued)$',
+      },
+    ])
+    expect(prompts?.enabled).toBe(false) // enabled preserved through upgrade
+
+    const tools = await adapter.getFilterById('default-tools')
+    expect(tools?.name).toBe('My Tools') // customized row untouched
   })
 
   test('resetDefaultFilters reapplies seed content but preserves enabled', async () => {

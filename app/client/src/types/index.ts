@@ -25,6 +25,9 @@ export interface Session {
   projectSlug?: string | null
   projectName?: string | null
   transcriptPath?: string | null
+  // cwd at session start (server `start_cwd`). Event-native classes
+  // (OpenCode) have no `metadata.cwd`, so UIs fall back to this.
+  startCwd?: string | null
   slug: string | null
   // Status is a derived field. Server returns either `'active'` or
   // `'ended'`/`'stopped'`, computed from `stoppedAt`. The column is gone
@@ -103,6 +106,7 @@ export interface RecentSession {
   projectName: string | null
   slug: string | null
   transcriptPath?: string | null
+  startCwd?: string | null
   // Derived server-side from stoppedAt (see Session.status comment).
   status: string
   startedAt: number

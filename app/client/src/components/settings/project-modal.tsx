@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { useUIStore } from '@/stores/ui-store'
 import { Dialog, DialogContent, DialogClose, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -103,7 +104,7 @@ export function ProjectModal({ project, open, onOpenChange }: ProjectModalProps)
     if (!sessions?.length) return null
     const counts = new Map<string, number>()
     for (const s of sessions) {
-      const cwd = typeof s.metadata?.cwd === 'string' ? s.metadata.cwd : null
+      const cwd = sessionCwdOf(s)
       if (cwd) counts.set(cwd, (counts.get(cwd) || 0) + 1)
     }
     if (counts.size === 0) return null
@@ -458,7 +459,8 @@ function SessionRow({
   const label = session.slug || session.id.slice(0, 8)
   const activityTime = formatRelativeTime(session.lastActivity || session.startedAt)
   const createdTime = formatRelativeTime(session.startedAt)
-  const cwd = typeof session.metadata?.cwd === 'string' ? shortenCwd(session.metadata.cwd) : null
+  const rawCwd = sessionCwdOf(session)
+  const cwd = rawCwd ? shortenCwd(rawCwd) : null
 
   const jsonlPath = session.transcriptPath || null
   const [copied, setCopied] = useState(false)

@@ -91,10 +91,10 @@ If this feels ambiguous in practice, the fallback is a dedicated "LABELS" header
 
 ## Storage
 
-Two localStorage keys, following the `agents-observe-*` prefix used by pinned sessions / dedup / notifications:
+Two localStorage keys, following the `agent-watcher-*` prefix used by pinned sessions / dedup / notifications:
 
-- `agents-observe-labels` — `Label[]` (array of label objects)
-- `agents-observe-label-memberships` — `Record<labelId, sessionId[]>` (membership map, serializable)
+- `agent-watcher-labels` — `Label[]` (array of label objects)
+- `agent-watcher-label-memberships` — `Record<labelId, sessionId[]>` (membership map, serializable)
 
 Loaded eagerly on store init; written back on every mutation. Mirrors the `pinnedSessionIds` pattern in `ui-store.ts`.
 

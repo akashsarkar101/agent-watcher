@@ -34,7 +34,11 @@ export const SEED_FILTERS: SeedFilter[] = [
     display: 'secondary',
     combinator: 'and',
     patterns: [
-      { target: 'hook', regex: '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch)$' },
+      {
+        target: 'hook',
+        regex:
+          '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch|session\\.tool\\.(called|success|failed))$',
+      },
     ],
     config: { color: '#475569' }, // slate
   },
@@ -44,7 +48,12 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Prompts',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^(UserPromptSubmit|UserPromptExpansion)$' }],
+    patterns: [
+      {
+        target: 'hook',
+        regex: '^(UserPromptSubmit|UserPromptExpansion|session\\.inbox\\.enqueued)$',
+      },
+    ],
     config: { color: '#059669' }, // emerald
   },
   {
@@ -60,9 +69,13 @@ export const SEED_FILTERS: SeedFilter[] = [
     // isn't supported by RE2 (planned backend), so we use the
     // explicit `negate` flag instead.
     patterns: [
-      { target: 'hook', regex: '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch)$' },
+      {
+        target: 'hook',
+        regex:
+          '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch|session\\.tool\\.(called|success|failed))$',
+      },
       { target: 'tool', regex: '^.+' },
-      { target: 'tool', regex: '^(Agent$|TaskCreate$|TaskUpdate$|mcp__)', negate: true },
+      { target: 'tool', regex: '^(Agent$|TaskCreate$|TaskUpdate$|task$|mcp__)', negate: true },
     ],
     config: { color: '#2563eb' }, // blue
   },
@@ -74,7 +87,7 @@ export const SEED_FILTERS: SeedFilter[] = [
     combinator: 'or',
     patterns: [
       { target: 'hook', regex: '^(SubagentStart|TeammateIdle)$' },
-      { target: 'tool', regex: '^Agent$' },
+      { target: 'tool', regex: '^(Agent|task)$' },
     ],
     config: { color: '#7c3aed' }, // violet
   },
@@ -108,7 +121,12 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Session',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^(Setup|SessionStart|SessionEnd)$' }],
+    patterns: [
+      {
+        target: 'hook',
+        regex: '^(Setup|SessionStart|SessionEnd|session\\.(created|deleted|archived|renamed))$',
+      },
+    ],
     config: { color: '#6b7280' }, // gray
   },
   {
@@ -117,7 +135,7 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Permissions',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^PermissionRequest$' }],
+    patterns: [{ target: 'hook', regex: '^(PermissionRequest|permission\\.(asked|replied))$' }],
     config: { color: '#0891b2' }, // cyan
   },
   {
@@ -126,7 +144,7 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Notifications',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^Notification$' }],
+    patterns: [{ target: 'hook', regex: '^(Notification|session\\.retry\\.scheduled)$' }],
     config: { color: '#0891b2' }, // cyan
   },
   {
@@ -135,7 +153,13 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Stop',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^(Stop|StopFailure|SubagentStop|stop_hook_summary)$' }],
+    patterns: [
+      {
+        target: 'hook',
+        regex:
+          '^(Stop|StopFailure|SubagentStop|stop_hook_summary|session\\.execution\\.(succeeded|failed|interrupted)|session\\.idle)$',
+      },
+    ],
     config: { color: '#6b7280' }, // gray
   },
   {
@@ -144,7 +168,12 @@ export const SEED_FILTERS: SeedFilter[] = [
     pillName: 'Compact',
     display: 'primary',
     combinator: 'and',
-    patterns: [{ target: 'hook', regex: '^(PreCompact|PostCompact)$' }],
+    patterns: [
+      {
+        target: 'hook',
+        regex: '^(PreCompact|PostCompact|session\\.compaction\\.(started|ended|failed))$',
+      },
+    ],
     config: { color: '#6b7280' }, // gray
   },
   {
@@ -154,7 +183,11 @@ export const SEED_FILTERS: SeedFilter[] = [
     display: 'primary',
     combinator: 'and',
     patterns: [
-      { target: 'hook', regex: '^(InstructionsLoaded|ConfigChange|CwdChanged|FileChanged)$' },
+      {
+        target: 'hook',
+        regex:
+          '^(InstructionsLoaded|ConfigChange|CwdChanged|FileChanged|session\\.model\\.selected)$',
+      },
     ],
     config: { color: '#6b7280' }, // gray
   },
@@ -167,7 +200,137 @@ export const SEED_FILTERS: SeedFilter[] = [
     patterns: [
       { target: 'payload', regex: '"is_error":\\s*true' },
       { target: 'payload', regex: '"error":\\s*"[^"]+' },
+      { target: 'payload', regex: '"error":\\s*\\{' },
     ],
     config: { color: '#e11d48' }, // rose
+  },
+]
+
+// ---------------------------------------------------------------------------
+// Pre-OpenCode snapshot — DO NOT EDIT.
+//
+// The seed-sync pass in sqlite-adapter compares each existing default
+// row against this frozen copy of the definitions that shipped before
+// OpenCode support. A row that still matches its legacy definition
+// byte-for-byte (name, pill, display, combinator, patterns, config) is
+// "untouched" and gets upgraded in place to the current seed above
+// (preserving `enabled`). Any row the user customized differs from the
+// snapshot and is left alone. Only seeds whose definitions changed in
+// the OpenCode update need an entry here.
+// ---------------------------------------------------------------------------
+
+export const PRE_OPENCODE_SEED_FILTERS: SeedFilter[] = [
+  {
+    id: 'default-dynamic-tool-name',
+    name: 'Dynamic tool name',
+    pillName: '{toolName}',
+    display: 'secondary',
+    combinator: 'and',
+    patterns: [
+      { target: 'hook', regex: '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch)$' },
+    ],
+    config: { color: '#475569' },
+  },
+  {
+    id: 'default-prompts',
+    name: 'Prompts',
+    pillName: 'Prompts',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^(UserPromptSubmit|UserPromptExpansion)$' }],
+    config: { color: '#059669' },
+  },
+  {
+    id: 'default-tools',
+    name: 'Tools',
+    pillName: 'Tools',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [
+      { target: 'hook', regex: '^(PreToolUse|PostToolUse|PostToolUseFailure|PostToolBatch)$' },
+      { target: 'tool', regex: '^.+' },
+      { target: 'tool', regex: '^(Agent$|TaskCreate$|TaskUpdate$|mcp__)', negate: true },
+    ],
+    config: { color: '#2563eb' },
+  },
+  {
+    id: 'default-agents',
+    name: 'Agents',
+    pillName: 'Agents',
+    display: 'primary',
+    combinator: 'or',
+    patterns: [
+      { target: 'hook', regex: '^(SubagentStart|TeammateIdle)$' },
+      { target: 'tool', regex: '^Agent$' },
+    ],
+    config: { color: '#7c3aed' },
+  },
+  {
+    id: 'default-session',
+    name: 'Session',
+    pillName: 'Session',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^(Setup|SessionStart|SessionEnd)$' }],
+    config: { color: '#6b7280' },
+  },
+  {
+    id: 'default-permissions',
+    name: 'Permissions',
+    pillName: 'Permissions',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^PermissionRequest$' }],
+    config: { color: '#0891b2' },
+  },
+  {
+    id: 'default-notifications',
+    name: 'Notifications',
+    pillName: 'Notifications',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^Notification$' }],
+    config: { color: '#0891b2' },
+  },
+  {
+    id: 'default-stop',
+    name: 'Stop',
+    pillName: 'Stop',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^(Stop|StopFailure|SubagentStop|stop_hook_summary)$' }],
+    config: { color: '#6b7280' },
+  },
+  {
+    id: 'default-compaction',
+    name: 'Compaction',
+    pillName: 'Compact',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [{ target: 'hook', regex: '^(PreCompact|PostCompact)$' }],
+    config: { color: '#6b7280' },
+  },
+  {
+    id: 'default-config',
+    name: 'Config',
+    pillName: 'Config',
+    display: 'primary',
+    combinator: 'and',
+    patterns: [
+      { target: 'hook', regex: '^(InstructionsLoaded|ConfigChange|CwdChanged|FileChanged)$' },
+    ],
+    config: { color: '#6b7280' },
+  },
+  {
+    id: 'default-errors',
+    name: 'Errors',
+    pillName: 'Errors',
+    display: 'primary',
+    combinator: 'or',
+    patterns: [
+      { target: 'payload', regex: '"is_error":\\s*true' },
+      { target: 'payload', regex: '"error":\\s*"[^"]+' },
+    ],
+    config: { color: '#e11d48' },
   },
 ]

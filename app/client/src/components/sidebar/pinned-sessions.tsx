@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { Pin } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { useUIStore } from '@/stores/ui-store'
 import { api } from '@/lib/api-client'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -82,7 +83,7 @@ export function PinnedSessions({ collapsed }: { collapsed: boolean }) {
           onTogglePin={() => togglePinnedSession(session.id)}
           onRename={handleRename}
           onEdit={() => useUIStore.getState().setEditingSessionId(session.id)}
-          cwd={typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null}
+          cwd={sessionCwdOf(session)}
           showCwd={false}
         />
       ))}

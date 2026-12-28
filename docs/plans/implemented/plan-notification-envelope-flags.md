@@ -306,7 +306,7 @@ table end-to-end.
 - Single `ALTER TABLE` migration; `sessions.pending_notification_ts`
   present, `last_notification_ts` absent.
 - CLI dispatch uses `getAgentClass` → `buildHookEvent`; `unknown` fallback
-  works when `AGENTS_OBSERVE_AGENT_CLASS` is set to something unrecognized.
+  works when `AGENT_WATCHER_AGENT_CLASS` is set to something unrecognized.
 
 ---
 

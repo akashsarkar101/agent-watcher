@@ -42,7 +42,20 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
     >()
     const parents = new Map<string, string>() // childAgentId -> parentAgentId
     if (!events) return { agentStats: stats, parentMap: parents }
-    const stopSubtypes = new Set(['Stop', 'SessionEnd', 'stop_hook_summary'])
+    const stopSubtypes = new Set([
+      'Stop',
+      'SessionEnd',
+      'stop_hook_summary',
+      // OpenCode: a completed/failed/interrupted execution (or idle)
+      // marks the agent stopped until the next event; deleted/archived
+      // are terminal.
+      'session.execution.succeeded',
+      'session.execution.failed',
+      'session.execution.interrupted',
+      'session.idle',
+      'session.deleted',
+      'session.archived',
+    ])
     for (const e of events) {
       let s = stats.get(e.agentId)
       if (!s) {
@@ -56,8 +69,19 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
         stats.set(e.agentId, s)
       }
       const p = e.payload as Record<string, unknown> | null | undefined
-      if (!s.cwd && typeof (p as any)?.cwd === 'string') {
-        s.cwd = (p as any).cwd
+      if (!s.cwd) {
+        // Claude Code carries payload.cwd; OpenCode carries the envelope
+        // cwd (WS/fields) or payload.location.directory on session.created.
+        const locDir = (p as any)?.location?.directory
+        const candidate =
+          typeof (p as any)?.cwd === 'string'
+            ? (p as any).cwd
+            : typeof e.cwd === 'string' && e.cwd
+              ? e.cwd
+              : typeof locDir === 'string'
+                ? locDir
+                : null
+        if (candidate) s.cwd = candidate
       }
       s.eventCount++
       if (e.timestamp < s.firstEventAt) s.firstEventAt = e.timestamp

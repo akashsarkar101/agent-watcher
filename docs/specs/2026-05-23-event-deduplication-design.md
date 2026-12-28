@@ -5,7 +5,7 @@
 
 ## Problem
 
-When multiple plugins or hooks fire the same event, the server records duplicates. Concretely: running `claude` in this repo with the `agents-observe` plugin also installed globally causes every hook to fire twice. The two requests hit `/events` milliseconds apart with byte-identical payloads — only the envelope `timestamp` (client-stamped) and `created_at` (server-stamped) differ. Example: events `219220` and `219221` in the local dev DB, 11 ms apart, identical 2061-byte payload, identical `_meta`, identical `cwd`, identical `session_id` / `agent_id` / `hook_name`.
+When multiple plugins or hooks fire the same event, the server records duplicates. Concretely: running `claude` in this repo with the `agent-watcher` plugin also installed globally causes every hook to fire twice. The two requests hit `/events` milliseconds apart with byte-identical payloads — only the envelope `timestamp` (client-stamped) and `created_at` (server-stamped) differ. Example: events `219220` and `219221` in the local dev DB, 11 ms apart, identical 2061-byte payload, identical `_meta`, identical `cwd`, identical `session_id` / `agent_id` / `hook_name`.
 
 This is misconfiguration, not a server bug. But it's also realistic — users can plausibly install the plugin globally while working in this repo, and in future a separate local event aggregator might forward the same events. The server should defend against it.
 

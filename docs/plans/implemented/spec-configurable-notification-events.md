@@ -20,7 +20,7 @@ Today both cases require code changes. We want a single env var.
 
 ## Goal
 
-Add `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` — a comma-separated list of
+Add `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` — a comma-separated list of
 hook-event names that should stamp `meta.isNotification: true` on the
 outgoing envelope. Value is read by the CLI, consulted by each agent
 lib's `buildHookEvent`. Server is unaffected; it continues applying
@@ -42,7 +42,7 @@ whatever flags the CLI stamps.
 
 ### The env var
 
-`AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` — optional, comma-separated list
+`AGENT_WATCHER_NOTIFICATION_ON_EVENTS` — optional, comma-separated list
 of hook-event names (e.g. `Notification`, `Stop`).
 
 Three distinct states:
@@ -129,7 +129,7 @@ semantics so stays as-is.
 `hooks/scripts/lib/config.mjs` adds:
 
 ```js
-const rawNotif = process.env.AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS
+const rawNotif = process.env.AGENT_WATCHER_NOTIFICATION_ON_EVENTS
 const notificationOnEvents =
   rawNotif === undefined
     ? undefined // let the agent-lib default apply
@@ -175,7 +175,7 @@ Exactly today's behavior. No regression.
 
 ### Opt-in `Stop`
 
-`AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS=Notification,Stop`. Same turn.
+`AGENT_WATCHER_NOTIFICATION_ON_EVENTS=Notification,Stop`. Same turn.
 
 - `UserPromptSubmit` → default clear. (If bell was lit from previous turn, drops here.)
 - Tool events → default clear.
@@ -187,7 +187,7 @@ Bell now fires on every turn end, which is what the user asked for.
 
 ### Opt-out (env var explicitly empty)
 
-`AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS=`
+`AGENT_WATCHER_NOTIFICATION_ON_EVENTS=`
 
 - Every event routes through the default-or-non-clearing fallback; nothing
   sets `isNotification: true`. Server's `pending_notification_ts` stays NULL

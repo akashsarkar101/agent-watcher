@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { cn } from '@/lib/utils'
 import { ProjectModal } from '@/components/settings/project-modal'
 import { SessionItem } from './session-item'
@@ -324,7 +325,7 @@ function UnassignedBucket({ sessions, collapsed }: { sessions: Session[]; collap
               onRename={async () => {}}
               onEdit={() => setEditingSessionId(session.id)}
               showCwd={false}
-              cwd={typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null}
+              cwd={sessionCwdOf(session)}
             />
           ))}
         </div>
@@ -539,7 +540,7 @@ function SessionList({ projectId }: { projectId: number }) {
                       ? session.lastActivity || session.startedAt
                       : session.startedAt,
                   )}
-                  cwd={typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null}
+                  cwd={sessionCwdOf(session)}
                   showCwd={false}
                 />
               )

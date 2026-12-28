@@ -57,7 +57,7 @@ Restructure the existing v1 parser into the new directory layout. No behavior ch
 - [ ] **Step 1.1: Move and split the file**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 mkdir -p app/server/src/transcript-parser/agents
 git mv app/server/src/services/transcript-parser.ts app/server/src/transcript-parser/agents/claude.ts
 git mv app/server/src/services/transcript-parser.test.ts app/server/src/transcript-parser/agents/claude.test.ts
@@ -141,7 +141,7 @@ import { parseTranscriptFile } from '../transcript-parser/agents/claude'
 - [ ] **Step 1.4: Run tests, confirm pass**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/server
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/server
 npx vitest run --no-coverage 2>&1 | tail -15
 ```
 
@@ -150,7 +150,7 @@ Expected: all server tests pass; nothing has changed behaviorally.
 - [ ] **Step 1.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add -A app/server/src/transcript-parser app/server/src/services app/server/src/routes/transcript-stats.ts
 git commit -m "refactor: move transcript parser into transcript-parser/ directory"
 ```
@@ -354,7 +354,7 @@ describe('parseClaudeSession — subagents', () => {
 - [ ] **Step 2.3: Run, confirm fail**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/server
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/server
 npx vitest run --no-coverage src/transcript-parser/agents/claude.test.ts -t "subagents" 2>&1 | tail -10
 ```
 
@@ -559,7 +559,7 @@ Expected: all tests pass (existing + 3 new subagent tests).
 - [ ] **Step 2.6: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/transcript-parser app/server/src/routes
 git commit -m "feat: parseClaudeSession parses subagent jsonls with per-subagent rollups"
 ```
@@ -789,7 +789,7 @@ Expected: all 5 tests pass.
 - [ ] **Step 3.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/transcript-parser/models-pricing.ts app/server/src/transcript-parser/models-pricing.test.ts
 git commit -m "feat: models.dev pricing fetch with 24h in-memory cache"
 ```
@@ -1344,7 +1344,7 @@ Expected: all 3 tests pass.
 - [ ] **Step 4.6: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/transcript-parser
 git commit -m "feat: parseSessionTranscripts entry point with byModel + prompts + subagents + pricing"
 ```
@@ -1480,7 +1480,7 @@ npx vitest run --no-coverage 2>&1 | tail -10
 - [ ] **Step 5.6: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/routes app/server/src/transcript-parser
 git commit -m "feat: route returns V2 transcript stats with subagents + pricing"
 ```
@@ -1593,7 +1593,7 @@ The `getTranscriptStats` method body is unchanged.
 - [ ] **Step 6.2: Confirm typecheck**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client
 npx tsc --noEmit 2>&1 | head -10
 ```
 
@@ -1602,7 +1602,7 @@ Expected: type errors in `token-usage-card.tsx` and any test that references old
 - [ ] **Step 6.3: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/lib/api-client.ts
 git commit -m "feat: client TranscriptStatsData types match V2 server shape"
 ```
@@ -1650,7 +1650,7 @@ describe('CollapsibleSection', () => {
 - [ ] **Step 7.2: Run, confirm fail**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client
 npx vitest run --no-coverage src/components/settings/sections/collapsible-section.test.tsx 2>&1 | tail -8
 ```
 
@@ -1705,7 +1705,7 @@ Expected: pass.
 - [ ] **Step 7.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/components/settings/sections
 git commit -m "feat: CollapsibleSection shared shell for stats sections"
 ```
@@ -1882,7 +1882,7 @@ npx vitest run --no-coverage src/components/settings/sections/model-badge.test.t
 - [ ] **Step 8.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/components/settings/sections/model-badge.tsx app/client/src/components/settings/sections/model-badge.test.tsx
 git commit -m "feat: ModelBadge with formatted label + Radix pricing tooltip"
 ```
@@ -2328,7 +2328,7 @@ test('renders disabled banner', async () => {
     message: 'feature off',
   })
   renderQ(<TokenUsageSection sessionId="s1" />)
-  expect(await screen.findByText(/AGENTS_OBSERVE_TRANSCRIPT_STATS/i)).toBeInTheDocument()
+  expect(await screen.findByText(/AGENT_WATCHER_TRANSCRIPT_STATS/i)).toBeInTheDocument()
 })
 
 test('renders file-not-found banner distinct from disabled', async () => {
@@ -2382,7 +2382,7 @@ function fmtPct(r: number): string {
 
 const ERROR_MESSAGES: Record<TranscriptStatsErrorCode, string> = {
   disabled:
-    "Session transcript parsing isn't enabled — set AGENTS_OBSERVE_TRANSCRIPT_STATS=1 to see models and token usage.",
+    "Session transcript parsing isn't enabled — set AGENT_WATCHER_TRANSCRIPT_STATS=1 to see models and token usage.",
   no_transcript:
     'Session transcript not available — models and token usage info not available for this session.',
   file_not_found:
@@ -2682,14 +2682,14 @@ In the same file, find the `<DialogContent ...>` JSX (it has a width class like 
 - [ ] **Step 12.3: Delete the old TokenUsageCard files**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git rm app/client/src/components/settings/token-usage-card.tsx app/client/src/components/settings/token-usage-card.test.tsx
 ```
 
 - [ ] **Step 12.4: Run tests**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client
 npx vitest run --no-coverage src/components/settings 2>&1 | tail -20
 ```
 
@@ -2698,7 +2698,7 @@ Expected: all tests pass.
 - [ ] **Step 12.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/components/settings/session-modal.tsx
 git commit -m "feat: SessionStats restructured into Overview / Tool Usage / Token Usage sections; widen modal to max-w-6xl"
 ```
@@ -2710,7 +2710,7 @@ git commit -m "feat: SessionStats restructured into Overview / Tool Usage / Toke
 - [ ] **Step 13.1: Full check**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 just check 2>&1 | tail -8
 ```
 
@@ -2733,7 +2733,7 @@ Don't restart the user's dev server. Print this:
 Implementation landed. To see the new Stats tab:
 
   just stop
-  AGENTS_OBSERVE_TRANSCRIPT_STATS=1 just dev
+  AGENT_WATCHER_TRANSCRIPT_STATS=1 just dev
 
 Then open any session → Stats tab. You'll see three sections —
 Overview, Tool Usage, Token Usage — each with a "View details ▾"

@@ -22,7 +22,7 @@ Quick verification that the isolated worktree environment functions before start
 
 ```bash
 cat .env
-just --evaluate AGENTS_OBSERVE_SERVER_PORT  # if just supports it; otherwise:
+just --evaluate AGENT_WATCHER_SERVER_PORT  # if just supports it; otherwise:
 just --list | head
 ```
 
@@ -904,7 +904,7 @@ function notificationHooks(config) {
 
 export function buildEnv(config) {
   const env = {}
-  if (config?.projectSlug) env.AGENTS_OBSERVE_PROJECT_SLUG = config.projectSlug
+  if (config?.projectSlug) env.AGENT_WATCHER_PROJECT_SLUG = config.projectSlug
   return env
 }
 
@@ -971,7 +971,7 @@ describe('default.buildHookEvent', () => {
   it('defaults agentId to sessionId when payload has no agent_id', () => { /* ... */ })
   it('lifts transcript_path and cwd to _meta.session', () => { /* ... */ })
   it('sets flags.startsNotification on Notification hook by default', () => { /* ... */ })
-  it('honors AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS override', () => { /* ... */ })
+  it('honors AGENT_WATCHER_NOTIFICATION_ON_EVENTS override', () => { /* ... */ })
   it('does not mutate the input payload', () => { /* ... */ })
   it('omits _meta and flags from envelope when empty', () => { /* ... */ })
 })
@@ -1033,7 +1033,7 @@ export function buildHookEvent(config, log, payload) {
   // Codex hook payloads: identity fields are the same shape as Claude
   // (session_id, agent_id, hook_event_name, cwd, transcript_path), so the
   // default lib's extraction works without overrides. Notification opt-in
-  // is via AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS env var (handled by
+  // is via AGENT_WATCHER_NOTIFICATION_ON_EVENTS env var (handled by
   // default lib).
   //
   // Codex does NOT have Claude's UserPromptSubmit/SessionEnd hooks. If

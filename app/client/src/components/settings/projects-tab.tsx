@@ -4,6 +4,7 @@ import { useProjects } from '@/hooks/use-projects'
 import { useRecentSessions } from '@/hooks/use-recent-sessions'
 import { useUIStore } from '@/stores/ui-store'
 import { api } from '@/lib/api-client'
+import { sessionCwdOf } from '@/lib/session-cwd'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -112,7 +113,7 @@ export function ProjectsTab() {
       prev.eventCount += s.eventCount ?? 0
       if (la > prev.lastActivity) {
         prev.lastActivity = la
-        const cwd = typeof s.metadata?.cwd === 'string' ? s.metadata.cwd : null
+        const cwd = sessionCwdOf(s)
         if (cwd) prev.cwd = cwd
       }
       if (s.status === 'active') prev.hasActiveSession = true

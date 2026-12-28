@@ -20,7 +20,48 @@ import type {
 import { DuplicateEventSignatureError } from './types'
 import type { Filter, FilterRow, FilterPattern } from '../types'
 import { randomUUID } from 'node:crypto'
-import { SEED_FILTERS } from './seed-filters'
+import { SEED_FILTERS, PRE_OPENCODE_SEED_FILTERS, type SeedFilter } from './seed-filters'
+
+/** Key-order-insensitive JSON equality for seed-upgrade detection. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+interface SeedRowLike {
+  name: string
+  pill_name: string
+  display: string
+  combinator: string
+  patterns: string
+  config: string
+}
+
+/** True when an existing filters row still equals its legacy seed
+ *  definition in every user-visible field — i.e. the user never
+ *  customized it, so the seed-sync may upgrade it in place. */
+function seedRowMatchesLegacy(row: SeedRowLike, legacy: SeedFilter): boolean {
+  if (row.name !== legacy.name || row.pill_name !== legacy.pillName) return false
+  if (row.display !== legacy.display || row.combinator !== legacy.combinator) return false
+  let patterns: unknown
+  let config: unknown
+  try {
+    patterns = JSON.parse(row.patterns)
+    config = JSON.parse(row.config)
+  } catch {
+    return false
+  }
+  return (
+    stableStringify(patterns) === stableStringify(legacy.patterns) &&
+    stableStringify(config) === stableStringify(legacy.config ?? {})
+  )
+}
 
 export class SqliteAdapter implements EventStore {
   private db: Database.Database
@@ -419,9 +460,10 @@ export class SqliteAdapter implements EventStore {
       `)
       this.runSeedDefaults()
     } else {
-      // Existing installations: backfill seeds added in newer releases.
-      // Purely additive — never updates an existing row, so user
-      // customizations to defaults are preserved.
+      // Existing installations: backfill seeds added in newer releases,
+      // and upgrade untouched defaults whose seed definition changed
+      // (see installMissingSeedDefaults). User-customized rows are
+      // never touched.
       this.installMissingSeedDefaults()
     }
 
@@ -1132,30 +1174,71 @@ export class SqliteAdapter implements EventStore {
     this.runSeedDefaults()
   }
 
-  // Insert any SEED_FILTERS rows whose id isn't already in the filters
-  // table. Used during init on existing installs so a new release that
-  // adds a default (e.g. `default-all`) lands without disturbing rows
-  // the user has already customized. Never updates existing rows.
+  // Seed sync for existing installs, run during init:
+  //   1. Insert any SEED_FILTERS rows whose id isn't in the table yet
+  //      (new defaults added by a release land without disturbing
+  //      anything).
+  //   2. Upgrade rows whose seed definition changed in a release —
+  //      ONLY when the row still matches its frozen legacy definition
+  //      (PRE_OPENCODE_SEED_FILTERS) field-for-field, i.e. the user
+  //      never customized it. `enabled` is preserved. Customized rows
+  //      are left exactly as-is.
   private installMissingSeedDefaults(): void {
     const insert = this.db.prepare(
       `INSERT OR IGNORE INTO filters
        (id, name, pill_name, display, combinator, patterns, kind, enabled, config, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, 'default', 1, ?, ?, ?)`,
     )
+    const update = this.db.prepare(
+      `UPDATE filters
+       SET name = ?, pill_name = ?, display = ?, combinator = ?, patterns = ?, config = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    const select = this.db.prepare(
+      `SELECT id, name, pill_name, display, combinator, patterns, config FROM filters WHERE id = ?`,
+    )
+    const legacyById = new Map(PRE_OPENCODE_SEED_FILTERS.map((s) => [s.id, s]))
     const now = Date.now()
     const tx = this.db.transaction(() => {
       for (const s of SEED_FILTERS) {
-        insert.run(
-          s.id,
-          s.name,
-          s.pillName,
-          s.display,
-          s.combinator,
-          JSON.stringify(s.patterns),
-          JSON.stringify(s.config ?? {}),
-          now,
-          now,
-        )
+        const existing = select.get(s.id) as
+          | {
+              id: string
+              name: string
+              pill_name: string
+              display: string
+              combinator: string
+              patterns: string
+              config: string
+            }
+          | undefined
+        if (!existing) {
+          insert.run(
+            s.id,
+            s.name,
+            s.pillName,
+            s.display,
+            s.combinator,
+            JSON.stringify(s.patterns),
+            JSON.stringify(s.config ?? {}),
+            now,
+            now,
+          )
+          continue
+        }
+        const legacy = legacyById.get(s.id)
+        if (legacy && seedRowMatchesLegacy(existing, legacy)) {
+          update.run(
+            s.name,
+            s.pillName,
+            s.display,
+            s.combinator,
+            JSON.stringify(s.patterns),
+            JSON.stringify(s.config ?? {}),
+            now,
+            s.id,
+          )
+        }
       }
     })
     tx()

@@ -43,8 +43,8 @@ fi
 docker load -i /server-image.tar
 echo ""
 
-if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agents-observe:local$'; then
-  echo "FATAL: agents-observe:local not present in inner dockerd after load"
+if ! docker images --format '{{.Repository}}:{{.Tag}}' | grep -q '^agent-watcher:local$'; then
+  echo "FATAL: agent-watcher:local not present in inner dockerd after load"
   docker images
   exit 1
 fi
@@ -52,10 +52,10 @@ echo "Server image loaded successfully"
 echo ""
 
 # --- Configure plugin to use loaded image ------------------------------
-export AGENTS_OBSERVE_DOCKER_IMAGE=agents-observe:local
-export AGENTS_OBSERVE_TEST_SKIP_PULL=1
-echo "AGENTS_OBSERVE_DOCKER_IMAGE=$AGENTS_OBSERVE_DOCKER_IMAGE"
-echo "AGENTS_OBSERVE_TEST_SKIP_PULL=$AGENTS_OBSERVE_TEST_SKIP_PULL"
+export AGENT_WATCHER_DOCKER_IMAGE=agent-watcher:local
+export AGENT_WATCHER_TEST_SKIP_PULL=1
+echo "AGENT_WATCHER_DOCKER_IMAGE=$AGENT_WATCHER_DOCKER_IMAGE"
+echo "AGENT_WATCHER_TEST_SKIP_PULL=$AGENT_WATCHER_TEST_SKIP_PULL"
 echo ""
 
 # --- Set CLAUDE_PLUGIN_ROOT ---------------------------------------------
@@ -78,10 +78,10 @@ CLAUDE_DEBUG_LOG=/tmp/claude-debug.log
 set +e
 su -s /bin/bash testuser -c "
   export CLAUDE_CODE_OAUTH_TOKEN='$CLAUDE_CODE_OAUTH_TOKEN'
-  export AGENTS_OBSERVE_DOCKER_IMAGE='$AGENTS_OBSERVE_DOCKER_IMAGE'
-  export AGENTS_OBSERVE_TEST_SKIP_PULL='$AGENTS_OBSERVE_TEST_SKIP_PULL'
-  export AGENTS_OBSERVE_LOG_LEVEL='${AGENTS_OBSERVE_LOG_LEVEL:-trace}'
-  export AGENTS_OBSERVE_PROJECT_SLUG='claude-test'
+  export AGENT_WATCHER_DOCKER_IMAGE='$AGENT_WATCHER_DOCKER_IMAGE'
+  export AGENT_WATCHER_TEST_SKIP_PULL='$AGENT_WATCHER_TEST_SKIP_PULL'
+  export AGENT_WATCHER_LOG_LEVEL='${AGENT_WATCHER_LOG_LEVEL:-trace}'
+  export AGENT_WATCHER_PROJECT_SLUG='claude-test'
   # The plugin now publishes its server container on 127.0.0.1 by default
   # (issue #22). Inside this dind container that binds the dind loopback, so
   # the host port-forward into the dind eth0 (UI_PORT in the driver script)
@@ -89,7 +89,7 @@ su -s /bin/bash testuser -c "
   # manual UI check, though curl to 127.0.0.1:4981 still works from inside
   # the dind. Publish on all interfaces so the forward chain works. Safe:
   # this dind container is the isolation boundary, not a shared host.
-  export AGENTS_OBSERVE_BIND=0.0.0.0
+  export AGENT_WATCHER_BIND=0.0.0.0
   export CLAUDE_PLUGIN_ROOT='$CLAUDE_PLUGIN_ROOT'
   claude \
     --plugin-dir /plugin \
@@ -114,8 +114,8 @@ CHECK_3_RESULT="FAIL"; CHECK_3_DETAIL=""
 CHECK_4_MCP_COUNT=0
 CHECK_4_CLI_COUNT=0
 
-# Check 1: inner agents-observe container exists and is running
-CONTAINER_STATUS="$(docker ps -a --filter name=agents-observe --format '{{.Status}}' | head -1)"
+# Check 1: inner agent-watcher container exists and is running
+CONTAINER_STATUS="$(docker ps -a --filter name=agent-watcher --format '{{.Status}}' | head -1)"
 if [ -n "$CONTAINER_STATUS" ] && echo "$CONTAINER_STATUS" | grep -qi '^up'; then
   CHECK_1_RESULT="PASS"
   CHECK_1_DETAIL="$CONTAINER_STATUS"
@@ -199,11 +199,11 @@ echo "--- docker images ---"
 docker images
 echo ""
 
-echo "=== docker logs agents-observe (inner server container) ==="
-if docker ps -a --format '{{.Names}}' | grep -q '^agents-observe$'; then
-  docker logs agents-observe 2>&1 || true
+echo "=== docker logs agent-watcher (inner server container) ==="
+if docker ps -a --format '{{.Names}}' | grep -q '^agent-watcher$'; then
+  docker logs agent-watcher 2>&1 || true
 else
-  echo "(agents-observe container not present)"
+  echo "(agent-watcher container not present)"
 fi
 echo ""
 
@@ -304,7 +304,7 @@ echo "[CHECKS_DONE]"
 # Keep alive if requested — works on PASS (for manual UI verification)
 # AND on FAIL (so the operator can `docker exec -it` in and poke around,
 # look at ~/.claude, run `claude --version`, etc.)
-if [ "${AGENTS_OBSERVE_TEST_KEEP_ALIVE:-}" = "1" ]; then
+if [ "${AGENT_WATCHER_TEST_KEEP_ALIVE:-}" = "1" ]; then
   if [ "$FINAL_STATUS" = "PASS" ]; then
     echo "Container staying alive for manual UI check. Kill to exit."
   else
@@ -312,9 +312,9 @@ if [ "${AGENTS_OBSERVE_TEST_KEEP_ALIVE:-}" = "1" ]; then
     echo "  docker exec -it \$(hostname) bash"
   fi
   echo ""
-  if docker ps -a --format '{{.Names}}' | grep -q '^agents-observe$'; then
+  if docker ps -a --format '{{.Names}}' | grep -q '^agent-watcher$'; then
     echo "=== Following inner server logs ==="
-    docker logs -f agents-observe 2>&1 &
+    docker logs -f agent-watcher 2>&1 &
   fi
   sleep infinity
 fi

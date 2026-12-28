@@ -161,22 +161,25 @@ router.get('/sessions/:id/events', async (c) => {
   })
 
   // Lazy session status correction based on event history.
+  // Terminal hooks: Claude Code's SessionEnd, OpenCode's
+  // session.deleted / session.archived.
+  const terminalHooks = new Set(['SessionEnd', 'session.deleted', 'session.archived'])
   if (events.length > 0) {
-    let lastSessionEndIdx = -1
+    let lastTerminalIdx = -1
     for (let i = events.length - 1; i >= 0; i--) {
-      if (events[i].hookName === 'SessionEnd') {
-        lastSessionEndIdx = i
+      if (terminalHooks.has(events[i].hookName)) {
+        lastTerminalIdx = i
         break
       }
     }
     const session = await store.getSessionById(sessionId)
     if (session) {
       const isStopped = !!session.stopped_at
-      if (lastSessionEndIdx >= 0 && lastSessionEndIdx === events.length - 1 && !isStopped) {
+      if (lastTerminalIdx >= 0 && lastTerminalIdx === events.length - 1 && !isStopped) {
         await store.updateSessionStatus(sessionId, 'stopped')
-      } else if (lastSessionEndIdx >= 0 && lastSessionEndIdx < events.length - 1 && isStopped) {
+      } else if (lastTerminalIdx >= 0 && lastTerminalIdx < events.length - 1 && isStopped) {
         await store.updateSessionStatus(sessionId, 'active')
-      } else if (lastSessionEndIdx < 0 && isStopped) {
+      } else if (lastTerminalIdx < 0 && isStopped) {
         await store.updateSessionStatus(sessionId, 'active')
       }
     }

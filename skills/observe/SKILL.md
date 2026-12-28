@@ -1,13 +1,13 @@
 ---
 name: observe
-description: Agents Observe dashboard and server management
+description: AgentWatcher dashboard and server management
 argument-hint: [view|stats|status|start|stop|restart|logs-server|logs-cli|logs-mcp|debug]
 user_invocable: true
 ---
 
 # /observe
 
-Agents Observe dashboard and server management.
+AgentWatcher dashboard and server management.
 
 ## Usage
 

@@ -1,5 +1,5 @@
 // hooks/scripts/lib/docker.mjs
-// Docker container management for Agents Observe. Node.js built-ins only.
+// Docker container management for AgentWatcher. Node.js built-ins only.
 
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -119,7 +119,7 @@ export function buildDataMount(dataDir, relabel = false) {
  * When `relabel` is set, appends the shared SELinux relabel option (`,z`) so
  * the container can read these dirs on SELinux hosts (issue #20). These are
  * the user's ~/.claude and ~/.codex dirs, so `z` (shared) is used — never `Z`
- * (private) — and it can be disabled via AGENTS_OBSERVE_SELINUX_RELABEL.
+ * (private) — and it can be disabled via AGENT_WATCHER_SELINUX_RELABEL.
  *
  * `exists` is injectable so the filter can be unit-tested with Windows-style
  * paths on a POSIX host.
@@ -212,7 +212,7 @@ export async function startServer(config, log = console) {
 
   // -- Fresh start: pull + run ------------------------------------
 
-  // Pull image (skipped in test harness when AGENTS_OBSERVE_TEST_SKIP_PULL=1)
+  // Pull image (skipped in test harness when AGENT_WATCHER_TEST_SKIP_PULL=1)
   if (!config.testSkipPull) {
     log.info('Pulling image and starting container...')
     const pullResult = await run('docker', ['pull', config.dockerImage])
@@ -221,12 +221,12 @@ export async function startServer(config, log = console) {
       return null
     }
   } else {
-    log.info('AGENTS_OBSERVE_TEST_SKIP_PULL=1 — skipping docker pull (test harness)')
+    log.info('AGENT_WATCHER_TEST_SKIP_PULL=1 — skipping docker pull (test harness)')
   }
 
   // Build docker run args from centralized server env
   const serverEnv = getServerEnv(config)
-  const containerPort = serverEnv.AGENTS_OBSERVE_SERVER_PORT
+  const containerPort = serverEnv.AGENT_WATCHER_SERVER_PORT
   const preferredPort = config.serverPort
   const envArgs = Object.entries(serverEnv).flatMap(([k, v]) => ['-e', `${k}=${v}`])
   const labelValue = config.expectedVersion || 'unknown'

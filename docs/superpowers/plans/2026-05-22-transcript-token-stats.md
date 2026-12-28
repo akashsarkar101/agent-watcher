@@ -4,7 +4,7 @@
 
 **Goal:** Add an opt-in server endpoint that parses `~/.claude/projects/.../<session>.jsonl` on demand and returns per-call token usage + per-model summary, rendered in the Session Stats tab.
 
-**Architecture:** New pure parser (`transcript-parser.ts`), path-translation helper (`transcript-path.ts`), and Hono route (`routes/transcript-stats.ts`) on the server. Single env flag (`AGENTS_OBSERVE_TRANSCRIPT_STATS`) gates the whole feature; in docker mode the flag also drives a narrow read-only bind mount of `~/.claude/projects`. No DB schema changes — `transcript_path` is already a `sessions` table column. UI adds a `TokenUsageCard` to the existing `SessionStats` component, fetched via React Query with `gcTime: 0`.
+**Architecture:** New pure parser (`transcript-parser.ts`), path-translation helper (`transcript-path.ts`), and Hono route (`routes/transcript-stats.ts`) on the server. Single env flag (`AGENT_WATCHER_TRANSCRIPT_STATS`) gates the whole feature; in docker mode the flag also drives a narrow read-only bind mount of `~/.claude/projects`. No DB schema changes — `transcript_path` is already a `sessions` table column. UI adds a `TokenUsageCard` to the existing `SessionStats` component, fetched via React Query with `gcTime: 0`.
 
 **Tech Stack:** TypeScript, Node `node:readline` + `node:fs` for streaming, Hono on the server, React + Zustand + TanStack Query on the client, Vitest throughout. Existing code style: snake_case in DB rows, camelCase in TS types, kebab-case file names.
 
@@ -47,12 +47,12 @@ Open `app/server/src/config.ts` and add a new section to the exported `config` o
 
 ```ts
   transcriptStats: {
-    enabled: process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS === '1',
+    enabled: process.env.AGENT_WATCHER_TRANSCRIPT_STATS === '1',
     // Strip a single trailing slash on the host base at boot — defensive
     // against users who export HOME with a trailing slash. The runtime
     // comparison expects no trailing slash.
-    hostBase: (process.env.AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE || '').replace(/\/$/, ''),
-    containerBase: (process.env.AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE || '').replace(/\/$/, ''),
+    hostBase: (process.env.AGENT_WATCHER_TRANSCRIPT_HOST_BASE || '').replace(/\/$/, ''),
+    containerBase: (process.env.AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE || '').replace(/\/$/, ''),
     // 100 MB safety cap — defensive, not an expected operating point.
     maxFileBytes: 100 * 1024 * 1024,
   },
@@ -143,7 +143,7 @@ Expected: pass.
 - [ ] **Step 1.5.6: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/storage/types.ts app/server/src/storage/sqlite-adapter.ts app/server/src/storage/sqlite-adapter.test.ts
 git commit -m "feat: storage.getSessionTranscriptPath — focused query for transcript-stats route"
 ```
@@ -276,7 +276,7 @@ Expected: all 6 tests pass.
 - [ ] **Step 2.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/services/transcript-path.ts app/server/src/services/transcript-path.test.ts
 git commit -m "feat: transcript-path helper for docker bind-mount translation"
 ```
@@ -748,7 +748,7 @@ Expected: all 3 tests pass.
 - [ ] **Step 3.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/services/transcript-parser.ts app/server/src/services/transcript-parser.test.ts
 git commit -m "feat: transcript jsonl parser with per-call dedup and main-agent summary"
 ```
@@ -877,7 +877,7 @@ Expected: all 6 tests pass.
 - [ ] **Step 4.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/services/transcript-parser.ts app/server/src/services/transcript-parser.test.ts
 git commit -m "feat: transcript parser resolves promptId via parentUuid walk"
 ```
@@ -1118,7 +1118,7 @@ router.get('/sessions/:sessionId/transcript-stats', async (c) => {
       {
         error: 'disabled',
         message:
-          'Transcript parsing not enabled. Set AGENTS_OBSERVE_TRANSCRIPT_STATS=1 on the server.',
+          'Transcript parsing not enabled. Set AGENT_WATCHER_TRANSCRIPT_STATS=1 on the server.',
       },
       404,
     )
@@ -1215,7 +1215,7 @@ Then add the route registration alongside the others (search for `app.route('/ap
 - [ ] **Step 5.5: Run, confirm pass**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/server && npx vitest run --no-coverage src/routes/transcript-stats.test.ts 2>&1 | tail -15
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/server && npx vitest run --no-coverage src/routes/transcript-stats.test.ts 2>&1 | tail -15
 ```
 
 Expected: all 6 tests pass.
@@ -1223,7 +1223,7 @@ Expected: all 6 tests pass.
 - [ ] **Step 5.6: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/server/src/routes/transcript-stats.ts app/server/src/routes/transcript-stats.test.ts app/server/src/app.ts
 git commit -m "feat: transcript-stats route with disabled/not-found/too-large branches"
 ```
@@ -1242,7 +1242,7 @@ In `hooks/scripts/lib/config.mjs`, inside the `return { ... }` object of `getCon
 
 ```js
     /** When true, the server exposes /api/sessions/:id/transcript-stats and (in docker mode) the container bind-mounts ~/.claude/projects read-only. */
-    transcriptStatsEnabled: process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS === '1',
+    transcriptStatsEnabled: process.env.AGENT_WATCHER_TRANSCRIPT_STATS === '1',
 ```
 
 - [ ] **Step 6.2: Thread env vars into getServerEnv**
@@ -1250,12 +1250,12 @@ In `hooks/scripts/lib/config.mjs`, inside the `return { ... }` object of `getCon
 In the same file, inside `getServerEnv(config)`, add three new keys to the returned object. Put them right before the closing `}` of the return:
 
 ```js
-    AGENTS_OBSERVE_TRANSCRIPT_STATS: config.transcriptStatsEnabled ? '1' : '',
-    AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE:
+    AGENT_WATCHER_TRANSCRIPT_STATS: config.transcriptStatsEnabled ? '1' : '',
+    AGENT_WATCHER_TRANSCRIPT_HOST_BASE:
       isDocker && config.transcriptStatsEnabled
         ? resolve(config.homeDir, '.claude/projects')
         : '',
-    AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE:
+    AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE:
       isDocker && config.transcriptStatsEnabled ? '/host/.claude/projects' : '',
 ```
 
@@ -1319,33 +1319,33 @@ import { getConfig, getServerEnv } from '../../../../hooks/scripts/lib/config.mj
 
 describe('getServerEnv — transcript-stats env vars', () => {
   beforeEach(() => {
-    delete process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS
+    delete process.env.AGENT_WATCHER_TRANSCRIPT_STATS
   })
   afterEach(() => {
-    delete process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS
+    delete process.env.AGENT_WATCHER_TRANSCRIPT_STATS
   })
 
   it('omits transcript-stats env vars when feature disabled', () => {
     const env = getServerEnv(getConfig({ runtime: 'docker' }))
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_STATS).toBe('')
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE).toBe('')
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE).toBe('')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_STATS).toBe('')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_HOST_BASE).toBe('')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE).toBe('')
   })
 
   it('populates transcript-stats env vars when feature enabled in docker', () => {
-    process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS = '1'
+    process.env.AGENT_WATCHER_TRANSCRIPT_STATS = '1'
     const env = getServerEnv(getConfig({ runtime: 'docker' }))
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_STATS).toBe('1')
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE).toMatch(/\.claude\/projects$/)
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE).toBe('/host/.claude/projects')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_STATS).toBe('1')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_HOST_BASE).toMatch(/\.claude\/projects$/)
+    expect(env.AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE).toBe('/host/.claude/projects')
   })
 
   it('omits transcript-stats bases in local mode even when enabled', () => {
-    process.env.AGENTS_OBSERVE_TRANSCRIPT_STATS = '1'
+    process.env.AGENT_WATCHER_TRANSCRIPT_STATS = '1'
     const env = getServerEnv(getConfig({ runtime: 'local' }))
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_STATS).toBe('1')
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_HOST_BASE).toBe('')
-    expect(env.AGENTS_OBSERVE_TRANSCRIPT_CONTAINER_BASE).toBe('')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_STATS).toBe('1')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_HOST_BASE).toBe('')
+    expect(env.AGENT_WATCHER_TRANSCRIPT_CONTAINER_BASE).toBe('')
   })
 })
 ```
@@ -1355,7 +1355,7 @@ The `getConfig`/`getServerEnv` imports may already be present at the top of the 
 - [ ] **Step 6.5: Confirm tests pass**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe && npx vitest run --no-coverage test/hooks/scripts/lib/config.test.mjs 2>&1 | tail -10
+cd /Users/joe/Development/ai-tools/observe/agent-watcher && npx vitest run --no-coverage test/hooks/scripts/lib/config.test.mjs 2>&1 | tail -10
 ```
 
 Expected: existing tests + the three new ones all pass.
@@ -1476,7 +1476,7 @@ export type TranscriptStatsResponse =
 - [ ] **Step 7.3: Confirm typecheck still passes**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client && npx tsc --noEmit 2>&1 | tail -10
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client && npx tsc --noEmit 2>&1 | tail -10
 ```
 
 Expected: no errors.
@@ -1484,7 +1484,7 @@ Expected: no errors.
 - [ ] **Step 7.4: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/lib/api-client.ts
 git commit -m "feat: client api.getTranscriptStats with typed response"
 ```
@@ -1592,7 +1592,7 @@ describe('TokenUsageCard', () => {
 - [ ] **Step 8.2: Run, confirm fail**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client && npx vitest run --no-coverage src/components/settings/token-usage-card.test.tsx 2>&1 | tail -10
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client && npx vitest run --no-coverage src/components/settings/token-usage-card.test.tsx 2>&1 | tail -10
 ```
 
 Expected: fail — module doesn't exist.
@@ -1686,7 +1686,7 @@ Expected: all 4 tests pass.
 - [ ] **Step 8.5: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/components/settings/token-usage-card.tsx app/client/src/components/settings/token-usage-card.test.tsx
 git commit -m "feat: TokenUsageCard renders per-model summary + error states"
 ```
@@ -1723,7 +1723,7 @@ import { TokenUsageCard } from './token-usage-card'
 - [ ] **Step 9.3: Confirm existing tests still pass**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe/app/client && npx vitest run --no-coverage src/components/settings/session-modal 2>&1 | tail -10
+cd /Users/joe/Development/ai-tools/observe/agent-watcher/app/client && npx vitest run --no-coverage src/components/settings/session-modal 2>&1 | tail -10
 ```
 
 Expected: all existing tests pass.
@@ -1731,7 +1731,7 @@ Expected: all existing tests pass.
 - [ ] **Step 9.4: Commit**
 
 ```bash
-cd /Users/joe/Development/ai-tools/observe/agents-observe
+cd /Users/joe/Development/ai-tools/observe/agent-watcher
 git add app/client/src/components/settings/session-modal.tsx
 git commit -m "feat: mount TokenUsageCard in SessionStats tab"
 ```
@@ -1774,7 +1774,7 @@ Don't restart the user's dev server yourself. Print this snippet at the end of t
 To enable the feature on your dev server, restart it with the flag:
 
   just stop            # if running
-  AGENTS_OBSERVE_TRANSCRIPT_STATS=1 just dev
+  AGENT_WATCHER_TRANSCRIPT_STATS=1 just dev
 
 Then open a session in the dashboard, click Stats, and confirm the
 Token Usage card renders below the existing tool-stats card.

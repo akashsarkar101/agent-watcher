@@ -58,7 +58,7 @@ This release adds token cost attribution for subagents and workflows, so the tok
 
 This release keeps your event database in a stable location so it survives plugin upgrades, with expanded scanning to automatically migrate databases from older layouts. The dashboard now shows the host bind mount path, and the `/observe logs` command has been split into separate server, CLI, and MCP log views.
 
-Set `AGENTS_OBSERVE_LOCAL_DATA_ROOT` in `~/.claude/settings.json` to manually pin the location of the db if needed. See [README.md](https://github.com/simple10/agents-observe#data-location) for details.
+Set `AGENT_WATCHER_LOCAL_DATA_ROOT` in `~/.claude/settings.json` to manually pin the location of the db if needed. See [README.md](https://github.com/akashsarkar101/agent-watcher#data-location) for details.
 
 ### Features
 
@@ -105,7 +105,7 @@ This release introduces a major improvement in the session Stats view. Transcrip
 - Event deduplication at `/events` ingestion via canonical-JSON signature hashing and a UNIQUE `signature_hash` column
 - `AskUserQuestion` event details now render the question, options, and answer
 - New `/observe view` and `/observe stats` skill commands open the browser to the current session
-- `AGENTS_OBSERVE_TRANSCRIPT_STATS` flag enabled by default, with Docker bind mount for `~/.claude/projects` and `~/.codex/sessions`
+- `AGENT_WATCHER_TRANSCRIPT_STATS` flag enabled by default, with Docker bind mount for `~/.claude/projects` and `~/.codex/sessions`
 - "All" filter exclusions: seed default-all filter hides `PostToolBatch`, gates Claude Code and default-agent events, and backfills missing seed filters on existing installs
 
 ### Fixes
@@ -217,11 +217,11 @@ This release significantly enhances CPU usage, adds keyboard navigation, and add
 
 **BREAKING CHANGE:** This release adds claude's new `UserPromptExpansion` hook. Be sure to update `claude code` to to the latest version before upgrading the plugin.
 
-This release introduces a new `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` env var that lets you choose which hook events trigger notifications across Claude, Codex, and fallback CLIs. The dashboard now renders `UserPromptExpansion` events, pairs `PreCompact`/`PostCompact` into a single row, and keeps expanded rows in view when filtering. Event descriptors are now CLI-stamped with a `hook_name` field, and several timeline and filter bugs have been fixed.
+This release introduces a new `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` env var that lets you choose which hook events trigger notifications across Claude, Codex, and fallback CLIs. The dashboard now renders `UserPromptExpansion` events, pairs `PreCompact`/`PostCompact` into a single row, and keeps expanded rows in view when filtering. Event descriptors are now CLI-stamped with a `hook_name` field, and several timeline and filter bugs have been fixed.
 
 ### Features
 
-- Configurable notification events via the new `AGENTS_OBSERVE_NOTIFICATION_ON_EVENTS` env var, honored by the Claude, Codex, and unknown-fallback hook libraries
+- Configurable notification events via the new `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` env var, honored by the Claude, Codex, and unknown-fallback hook libraries
 - Example `hooks.json` now enables notifications on Codex `Stop` events
 - Render claude `UserPromptExpansion` hook events in the dashboard timeline
 - Pair `PreCompact` and `PostCompact` into a single combined event row
@@ -252,7 +252,7 @@ This release introduces a pluggable agent class registry with experimental Codex
 ### Features
 
 - Experimental Codex hook support and a new agent class registry that drives event rendering, filters, and UI hints per agent type
-- `AGENTS_OBSERVE_AGENT_CLASS` env var to tag sessions from the CLI; distinct `agentClasses[]` surfaced in session tooltips
+- `AGENT_WATCHER_AGENT_CLASS` env var to tag sessions from the CLI; distinct `agentClasses[]` surfaced in session tooltips
 - Sidebar and main-panel notification indicators with auto-clear, auto-dismiss, and an animated favicon
 - Session labels for pinning and bookmarking sessions across projects
 - Fork command in the session modal details tab to resume a session as a new fork
@@ -316,7 +316,7 @@ Removed WorktreeCreate hook from the plugin to prevent plugin from blocking work
 
 - Permission mode detection with automatic client-side backfill for older sessions
 - Resume command and copy-to-clipboard in the session modal
-- `AGENTS_OBSERVE_ALLOW_DB_RESET` env var to guard the DELETE /data endpoint
+- `AGENT_WATCHER_ALLOW_DB_RESET` env var to guard the DELETE /data endpoint
 
 ### Fixes
 
@@ -361,7 +361,7 @@ This release adds the ability to move sessions between projects, edit session na
 - Session breadcrumb showing project, session name, and working directory
 - Markdown and diff rendering in expanded event details
 - Improved rendering for Bash, Read StopFailure, PostToolUseFailure, and PermissionRequest events
-- Configurable shutdown delay via `AGENTS_OBSERVE_SHUTDOWN_DELAY_MS`
+- Configurable shutdown delay via `AGENT_WATCHER_SHUTDOWN_DELAY_MS`
 - Reduced client bundle from 1.27 MB to 749 KB with dynamic icon imports
 
 ### Fixes

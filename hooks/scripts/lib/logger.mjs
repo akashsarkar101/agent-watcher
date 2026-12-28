@@ -1,5 +1,5 @@
 // hooks/scripts/lib/logger.mjs
-// Structured file + console logger for Agents Observe hooks.
+// Structured file + console logger for AgentWatcher hooks.
 // No dependencies - uses only Node.js built-ins.
 
 import { appendFileSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -58,25 +58,25 @@ export function createLogger(filename, config) {
   return {
     error(msg) {
       writeToFile('ERROR', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     warn(msg) {
       writeToFile('WARN', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     info(msg) {
       if (verbose) writeToFile('INFO', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     debug(msg) {
       if (!verbose) return
       writeToFile('DEBUG', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
     trace(msg) {
       if (!verbose) return
       writeToFile('TRACE', msg)
-      console.error(`[agents-observe] ${msg}`)
+      console.error(`[agent-watcher] ${msg}`)
     },
   }
 }

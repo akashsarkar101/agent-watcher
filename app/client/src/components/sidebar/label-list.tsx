@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SessionItem } from './session-item'
 import type { Label, RecentSession } from '@/types'
+import { sessionCwdOf } from '@/lib/session-cwd'
 
 // Same recent-sessions fetch limit used by the Sessions and Labels tabs
 // in the Settings modal — all three share the react-query cache so this
@@ -351,7 +352,7 @@ function LabelSessionList({ label, sessions }: { label: Label; sessions: RecentS
                       ? session.lastActivity || session.startedAt
                       : session.startedAt,
                   )}
-                  cwd={typeof session.metadata?.cwd === 'string' ? session.metadata.cwd : null}
+                  cwd={sessionCwdOf(session)}
                   showCwd={false}
                 />
               )

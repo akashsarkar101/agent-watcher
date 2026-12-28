@@ -114,20 +114,20 @@ describe('buildTranscriptMounts (issue #21)', () => {
 
 describe('buildDataMount (issue #20)', () => {
   it('mounts the data dir at /data without a relabel option by default', () => {
-    expect(buildDataMount('/home/me/.agents-observe/data')).toBe(
-      '/home/me/.agents-observe/data:/data',
+    expect(buildDataMount('/home/me/.agent-watcher/data')).toBe(
+      '/home/me/.agent-watcher/data:/data',
     )
   })
 
   it('appends the SELinux relabel option (:z) when relabel is set', () => {
-    expect(buildDataMount('/home/me/.agents-observe/data', true)).toBe(
-      '/home/me/.agents-observe/data:/data:z',
+    expect(buildDataMount('/home/me/.agent-watcher/data', true)).toBe(
+      '/home/me/.agent-watcher/data:/data:z',
     )
   })
 
   it('does not relabel when relabel is false', () => {
-    expect(buildDataMount('/home/me/.agents-observe/data', false)).toBe(
-      '/home/me/.agents-observe/data:/data',
+    expect(buildDataMount('/home/me/.agent-watcher/data', false)).toBe(
+      '/home/me/.agent-watcher/data:/data',
     )
   })
 })

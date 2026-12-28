@@ -18,6 +18,7 @@ import { Search, X, Tag, Clock, Pencil, Trash2, Check, Plus, SquarePen } from 'l
 // LabelsModalBody is now rendered inside the Settings modal as the
 // "Labels" tab. The standalone modal wrapper is gone.
 import type { Label, RecentSession } from '@/types'
+import { sessionCwdOf } from '@/lib/session-cwd'
 
 const RECENT_LIMIT = 1000
 
@@ -36,8 +37,7 @@ function shortenCwd(cwd: string): string {
 }
 
 function sessionCwd(session: RecentSession): string | null {
-  const cwd = session.metadata?.cwd
-  return typeof cwd === 'string' ? cwd : null
+  return sessionCwdOf(session)
 }
 
 function sessionLabel(session: RecentSession): string {

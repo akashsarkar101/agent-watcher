@@ -117,9 +117,17 @@ export const api = {
       search?: string
       limit?: number
       offset?: number
+      /** Opt-in `fields=` values for the events endpoint. Defaults to the
+       *  full optional set so envelope cwd/_meta (OpenCode) survive the
+       *  HTTP load path the same way WS broadcasts carry them. */
+      fields?: string[]
     },
   ) => {
     const params = new URLSearchParams()
+    params.set(
+      'fields',
+      filters?.fields?.length ? filters.fields.join(',') : 'sessionId,cwd,createdAt,_meta',
+    )
     if (filters?.agentIds?.length) params.set('agentId', filters.agentIds.join(','))
     if (filters?.hookName) params.set('hookName', filters.hookName)
     if (filters?.search) params.set('search', filters.search)

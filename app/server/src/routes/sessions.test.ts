@@ -231,6 +231,53 @@ describe('GET /api/sessions/:id/events — fields= allow-list', () => {
     ])
   })
 
+  test('lazy status correction stops session when last event is session.deleted', async () => {
+    const row = (hook: string, id: number) => ({
+      id,
+      agent_id: 'agent-1',
+      session_id: 'sess-1',
+      hook_name: hook,
+      timestamp: 1000 * id,
+      created_at: 1000 * id,
+      cwd: '/tmp',
+      _meta: null,
+      payload: '{}',
+    })
+    mockStore.getEventsForSession.mockResolvedValue([
+      row('session.created', 1),
+      row('session.tool.called', 2),
+      row('session.deleted', 3),
+    ])
+    mockStore.getSessionById.mockResolvedValue({ stopped_at: null })
+
+    const res = await app.request('/api/sessions/sess-1/events')
+    expect(res.status).toBe(200)
+    expect(mockStore.updateSessionStatus).toHaveBeenCalledWith('sess-1', 'stopped')
+  })
+
+  test('lazy status correction reactivates when events follow session.archived', async () => {
+    const row = (hook: string, id: number) => ({
+      id,
+      agent_id: 'agent-1',
+      session_id: 'sess-1',
+      hook_name: hook,
+      timestamp: 1000 * id,
+      created_at: 1000 * id,
+      cwd: '/tmp',
+      _meta: null,
+      payload: '{}',
+    })
+    mockStore.getEventsForSession.mockResolvedValue([
+      row('session.archived', 1),
+      row('session.created', 2),
+    ])
+    mockStore.getSessionById.mockResolvedValue({ stopped_at: 12345 })
+
+    const res = await app.request('/api/sessions/sess-1/events')
+    expect(res.status).toBe(200)
+    expect(mockStore.updateSessionStatus).toHaveBeenCalledWith('sess-1', 'active')
+  })
+
   test('unknown fields in fields= are ignored', async () => {
     mockStore.getEventsForSession.mockResolvedValue([
       {
