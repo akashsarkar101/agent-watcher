@@ -1,312 +1,380 @@
 # AgentWatcher
 
-Real-time observability dashboard for Claude Code and Codex agents.
+**See what your AI agents are doing — live.**
 
-Includes powerful filtering, searching, and visualization of multi-agent sessions with full replay and token usage stats.
+Real-time observability dashboard for AI coding agents: **Claude Code, OpenCode, Codex, and Hermes**.
+Watch every tool call as it streams in, replay full multi-agent sessions, filter and search the
+event stream, and track token usage and cost per session, prompt, and model.
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/akashsarkar101/agent-watcher/videos/docs/assets/dashboard.gif">
-    <img src="https://raw.githubusercontent.com/akashsarkar101/agent-watcher/videos/docs/assets/dashboard.gif" alt="AgentWatcher Dashboard Demo" />
-  </a>
-</p>
-
-<p>
-<a href="https://raw.githubusercontent.com/akashsarkar101/agent-watcher/videos/docs/assets/demo.mp4">Demo video</a>
+  <img src="docs/assets/dashboard2.png" alt="AgentWatcher dashboard — expanded event row" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/akashsarkar101/agent-watcher/main/docs/assets/dashboard2.png" alt="AgentWatcher Dashboard Screenshot - Expanded Row" />
+  <img src="docs/assets/session-token-usage1.png" alt="Session token usage and cost breakdown" width="100%" />
 </p>
 
-> Version 0.9.7 adds token usage and cost breakdowns in session stats.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/akashsarkar101/agent-watcher/main/docs/assets/session-token-usage1.png" alt="AgentWatcher Session Token Usage" />
-</p>
-
-## Quick Start
-
-Install as a `claude code` plugin:
-
-```bash
-# Add this repo as a marketplace
-claude plugin marketplace add akashsarkar101/agent-watcher
-
-# Install the plugin
-claude plugin install agent-watcher
-
-# Then just run claude
-# The plugin will auto start the MCP server and capture events
-claude
-
-# Use the /observe skill in claude to check status, restart the server, etc.
-> /observe status
-> /observe debug
-> /observe logs
-> /observe restart
-
-# Open the dashboard UI in a browser
-open http://localhost:4981
-```
-
-Default dashboard URL: <http://localhost:4981>
-
-## Data Location
-
-By default, the SQLite DB and logs live under:
-
-- `$CLAUDE_PLUGIN_DATA` when running as a Claude plugin. Claude Code names this dir
-  `<plugin>-<marketplace>` — so a marketplace install lands at
-  `~/.claude/plugins/data/agent-watcher-agent-watcher/`, and a `--plugin-dir`
-  install lands at `~/.claude/plugins/data/agent-watcher-inline/`.
-- `~/.agent-watcher/` when running outside Claude (Codex, manual CLI, dev).
-
-The DB sits at `<root>/data/observe.db`, logs at `<root>/logs/`.
-
-To pin the location somewhere else — e.g. an external volume — set
-`AGENT_WATCHER_LOCAL_DATA_ROOT` in your `~/.claude/settings.json`:
-
-```jsonc
-  // ~/.claude/settings.json
-  "env": {
-    "AGENT_WATCHER_LOCAL_DATA_ROOT": "/path/to/your/dir"
-  },
-```
-
-Upgrading the plugin preserves your DB automatically. If you're upgrading
-from a pre-fix version (≤ 0.9.8) the server scans for a DB under the old
-version-scoped install dir on first start and copies it into the stable
-location. See `<root>/data/.migrated-from.json` for the record.
+![Version](https://img.shields.io/badge/version-0.9.12-blue)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Docker](https://img.shields.io/badge/runs%20on-Docker%20%7C%20Node.js-2496ED)
 
 ---
+
+## Why AgentWatcher?
+
+When an agent runs autonomously — spawning subagents, calling tools, reading files, executing
+commands — the terminal shows you a fraction of what's happening. Subagents are invisible, tool
+calls blur together, and when something goes wrong three agents deep, you're left reading logs
+after the fact.
+
+AgentWatcher captures every event as it happens and streams it to a live dashboard, so you can:
+
+- **Watch agents work in real time** — prompts, LLM steps, tool calls, permissions, compaction,
+  retries, and errors, streaming into the timeline as they happen.
+- **See the full agent hierarchy** — which subagent each parent spawned, on its own lane.
+- **Replay any session** — expand any event to its full payload: command, input, result, tokens.
+- **Filter and search everything** — pills for Prompts, Tools, Agents, Errors, Compaction… plus
+  full-text search across all events.
+- **Know what it costs** — per-session token usage by model, per-prompt breakdowns, tool counts
+  and durations, and estimated cost in the session stats view.
+- **Never miss a finished agent** — a notification bell when an agent finishes or needs permission.
+
+## Supported agents
+
+| Agent       | How it connects                                 | Stats source              |
+| ----------- | ----------------------------------------------- | ------------------------- |
+| Claude Code | Plugin hooks (`hooks.json` → hook CLI)          | Transcript JSONL + events |
+| OpenCode    | V2 plugin (`.opencode/plugins/agent-watcher`)   | Events only (built-in)    |
+| Codex       | Hook CLI with the `codex` agent class           | Transcript JSONL + events |
+| Hermes      | Python plugin (`.hermes/plugins/agent-watcher`) | Events only (built-in)    |
+
+All four land in the **same dashboard, same projects, same filters** — the server is
+agent-class-agnostic and the client renders each agent's events with its own rules
+(see [How it works](#how-it-works)).
 
 ## Prerequisites
 
 - [Docker](https://www.docker.com/) — the server runs as a container
-- [Node.js](https://nodejs.org/) — hook scripts run via `node`
-- Bash - hooks are configured to use `hooks.sh` for fast fire and forget event logging
+- [Node.js](https://nodejs.org/) — hook scripts and plugins run via `node`
+- Bash — hooks use a fast fire-and-forget shell script
 
-If docker, node, or bash are not installed on your host, the plugin will fail to properly load.
+## Quick start
 
-Use the `/observe debug` claude command to help troubleshoot and fix installation issues.
-
-## Plugin Skills
-
-| Skill | Description |
-|-------|-------------|
-| `/observe view` | Open the current session in the dashboard |
-| `/observe stats` | Open the current session's stats modal in the dashboard |
-| `/observe` | Open the dashboard URL and check if the server is running |
-| `/observe status` | Show server health, version, runtime, and config details |
-| `/observe start` | Start the server |
-| `/observe stop` | Stop the server |
-| `/observe restart` | Restart the MCP server |
-| `/observe logs` | Show recent Docker container logs |
-| `/observe debug` | Diagnose server issues (health, docker logs, mcp.log, cli.log) |
-
-## Why observability matters
-
-When Claude Code runs autonomously — spawning subagents, calling tools, reading files, executing commands — you have no visibility into what's actually happening. The terminal shows a fraction of the activity. Subagents are invisible. Tool calls blur together. And when something goes wrong three agents deep in a parallel execution, you're left reading through logs after the fact.
-
-AgentWatcher captures every hook event as it happens and streams it to a live dashboard. You see exactly what each agent is doing, which tools it's calling, what files it's touching, and how subagents relate to their parents. In real time.
-
-This matters because:
-
-- **Multi-agent work is opaque.** A coordinator spawns a code reviewer, a test runner, and a documentation agent in parallel. Without observability, you only see the final result. With it, you watch each agent work and catch problems as they happen.
-- **Tool calls are the ground truth.** The assistant's text output is a summary. The actual tool calls — the Bash commands, file reads, edits, grep patterns — tell you what Claude is really doing. AgentWatcher shows you both.
-- **Debugging is time travel.** When a subagent makes a bad edit or runs a destructive command, you need to trace back through the exact sequence of events. The event stream gives you that timeline with full payloads.
-- **Sessions are ephemeral, but patterns aren't.** By capturing events across sessions, you can see how agents behave over time, which tools they favor, and where they get stuck.
-
-## What you can do
-
-- Watch tool calls stream in as they happen (PreToolUse → PostToolUse with results)
-- See the full agent hierarchy — which subagent was spawned by which parent
-- Filter by agent, tool type, or search across all events
-- Expand any event to see the full payload, command, and result
-- Click timeline icons to jump to specific events in the stream
-- Browse historical sessions with human-readable names (e.g., "twinkly-hugging-dragon")
-
-## Architecture
-
-```
-Claude Code Hooks  →  observe_cli.mjs  →  API Server (SQLite)  →  React Dashboard
-  (agent-lib build)     (HTTP POST)        (parse + store)        (WebSocket live)
-```
-
-`observe_cli.mjs` reads the raw event from stdin and dispatches to an agent-class-specific lib (`hooks/scripts/lib/agents/<class>.mjs`) whose `buildHookEvent()` constructs the envelope — including agent-class-aware flags like `meta.isNotification` / `meta.clearsNotification` — then POSTs it to the server. The server applies those flags mechanically to its stored state (e.g. `pending_notification_ts`) and forwards events to subscribed WebSocket clients; it stays agent-class-neutral. The React dashboard derives all agent state (status, event counts, timing) from the event stream.
-
-## Standalone Installation
-
-> For development or running without the plugin. If you installed via the plugin above, skip this section.
-
-### 1. Clone and install dependencies
+### Claude Code (easiest — recommended)
 
 ```bash
-git clone https://github.com/akashsarkar101/agent-watcher.git agent-watcher
+# Add this repo as a marketplace, then install the plugin
+claude plugin marketplace add akashsarkar101/agent-watcher
+claude plugin install agent-watcher
+
+# Just run Claude — the plugin auto-starts the server and captures events
+claude
+
+# Inside Claude, manage the watcher with /observe
+> /observe status    # server health, version, config
+> /observe stats     # open this session's stats in the dashboard
+> /observe logs      # recent server logs
+> /observe debug     # diagnose server issues
+
+# Open the dashboard
+open http://localhost:4981
+```
+
+### OpenCode
+
+OpenCode ships its own plugin with this repo — copy it, point it at your server, done:
+
+```bash
+# 1. Start the AgentWatcher server (from a clone of this repo, see below)
+just start          # serves the dashboard + API on http://localhost:4981
+
+# 2. Install the plugin into your project (or globally)
+mkdir -p .opencode/plugins
+cp -R .opencode/plugins/agent-watcher .opencode/plugins/
+#    …or globally: ~/.config/opencode/plugins/agent-watcher/
+
+# 3. Configure it (env vars, or plugin options in opencode.json)
+export OPENCODE_AGENT_WATCHER_URL=http://localhost:4981
+
+# 4. Run OpenCode — sessions now stream into the dashboard
+opencode
+```
+
+The plugin is **fire-and-forget**: it subscribes to a curated subset of OpenCode events
+(session lifecycle, execution, steps, tools, prompts, compaction, permissions — never token
+deltas or stream noise), translates and sanitizes them, and POSTs them in the background.
+If the server is down, OpenCode never notices. Without the URL env var, the plugin is inert.
+Full details: [`.opencode/plugins/agent-watcher/README.md`](./.opencode/plugins/agent-watcher/README.md).
+
+### Codex
+
+Codex uses the same hook CLI with its own agent class:
+
+```bash
+# 1. Start the server (clone + just start, below)
+# 2. Wire the hooks — see .codex/hooks.json in this repo for the hook definitions
+# 3. Tell the CLI which agent class to dispatch to:
+export AGENT_WATCHER_AGENT_CLASS=codex
+export AGENT_WATCHER_NOTIFICATION_ON_EVENTS=Stop   # Codex has no Notification hook
+```
+
+Token/cost stats for Codex come from its rollout transcripts in `~/.codex/sessions`.
+
+### Hermes
+
+```bash
+# 1. Copy the plugin and enable it (see .hermes/plugins/agent-watcher/README.md)
+cp -R .hermes/plugins/agent-watcher ~/.hermes/plugins/
+hermes plugins enable agent-watcher
+
+# 2. Configure in ~/.hermes/.env
+echo 'HERMES_AGENT_WATCHER_URL=http://localhost:4981' >> ~/.hermes/.env
+
+# 3. Run Hermes as usual — events appear in the dashboard
+```
+
+### From source (any agent)
+
+```bash
+git clone https://github.com/akashsarkar101/agent-watcher.git
 cd agent-watcher
 
-# Install just if needed
-brew install just
-
-# Start the docker container
-just start
-
-# Or start local dev servers
-just install
-just dev
+just install   # install all dependencies (server + client)
+just start     # start the server via Docker
+# — or for development with hot reload:
+just dev       # client on http://localhost:5174, API on http://localhost:4981
 ```
 
-See [justfile](./justfile) for additional commands.
+Then wire your agent as shown above (plugin install is the simplest path for Claude Code).
 
-### 2. Configure Claude Code hooks
+**Dashboard URL:** <http://localhost:4981> (production/Docker) · <http://localhost:5174> (dev)
 
-Copy the hooks from `.claude/settings.json` into your project's settings.in this repo into your target project's Claude Code settings:
+## Using the dashboard
 
-- **Project-level** (recommended): `.claude/settings.json` in your project root
-- **User-level** (all projects): `~/.claude/settings.json`
-
-Update the `$CLAUDE_PROJECT_DIR` paths to point to your agent-watcher install location.
-
-**Environment variables set in the config:**
-
-A few commonly used ones:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `AGENT_WATCHER_SERVER_PORT` | `4981` | Server port. |
-| `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` | `Notification` | Comma-separated hook events that trigger the bell. Empty string disables bells. |
-| `AGENT_WATCHER_PROJECT_SLUG` | (auto-detected) | Project slug shown in the dashboard URL. If not set, derived from the session transcript path. |
-| `AGENT_WATCHER_API_BASE_URL` | `http://127.0.0.1:4981/api` | Full URL for the events endpoint. |
-
-See [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md) for the full list.
-
-### 3. Verify it works
-
-```bash
-# Check the server is running
-just health
-
-# Send a test event
-just test-event
-```
-
-Navigate to **<http://localhost:5174>** (dev) or **<http://localhost:4981>** (Docker). You should see the test event appear. Start a Claude Code session in your configured project and events will stream in automatically.
-
-## Standalone Commands
-
-If you have [just](https://github.com/casey/just) installed:
-
-```bash
-# Development:
-just install      # Install all dependencies
-just dev          # Start server + client in dev mode (hot reload)
-just test         # Run all tests (server + client)
-just test-event   # Send a test event to the server
-just fmt          # Format all source files
-
-# Server (Docker):
-just build        # Build the Docker image locally
-just start        # Start the server (same path as plugin MCP)
-just stop         # Stop the server
-just restart      # Restart the server
-just logs         # Follow Docker container logs
-just start-local  # Start server locally without Docker
-
-# Utilities:
-just health              # Check server health
-just health              # Check server health
-just db-reset            # Delete the events database
-just cli <command>       # Run CLI directly (hook, health, start, stop, restart, logs)
-just open                # Open the dashboard in browser
-```
-
-## Project structure
-
-```text
-app/
-  server/                    # Node server — Hono routes, SQLite, WebSocket
-  client/                    # React 19 + shadcn dashboard
-hooks/
-  hooks.json                 # Plugin hook definitions
-  scripts/                   # CLI, MCP server, and shared libs
-skills/                      # /observe skills
-scripts/                     # Release tooling
-test/                        # Integration tests
-docs/                        # Plans and demo assets
-.claude-plugin/              # Plugin + marketplace manifests
-.env                         # Env config options used by cli & local server
-.mcp.json                    # MCP server configuration
-Dockerfile                   # Production container image
-docker-compose.yml           # Container orchestration - not used by the plugin
-justfile                     # Task runner commands
-start.mjs                    # Local server entrypoint (non-Docker)
-vitest.config.ts             # Test configuration
-package.json                 # Version metadata and workspace scripts
-```
+- **Sidebar** — projects and their sessions (plus an _Unassigned_ bucket for sessions whose
+  project hasn't been resolved yet), pinned sessions, labels, and a notification bell for
+  finished/permission-waiting agents.
+- **Timeline** — one lane per agent; dots are events, animated live. Hover for a tooltip,
+  click to jump to the event in the stream. Subagents get their own lanes under their parent.
+- **Event stream** — every event as a row: icon, label, one-line summary, filter pills.
+  Click a row to expand the full payload (tool input/result, tokens, errors).
+- **Filters** — primary pills (Prompts, Tools, Agents, Tasks, MCP, Session, Permissions,
+  Notifications, Stop, Compact, Config, Errors) and secondary pills (dynamic tool names like
+  `Bash`, `Read`, `shell`). The **All** filter controls global visibility exclusions.
+  Toggle **Dedup Events** to merge tool-call/result pairs into single rows (recommended) or
+  see the raw stream.
+- **Search** — across hook names, tool names, summaries, models, and errors.
+- **Session details & stats** — click a session's edit (✎) button: working directory, session
+  ID, a copy-paste **resume command** (`claude --resume …` / `opencode --session …`), transcript
+  path, and a **Stats** tab with duration, tool calls (with min/median/max durations), files
+  touched, git commits, permissions, and the token/cost breakdown — totals, by model, and
+  per-prompt. Labels can be managed per session too.
+- **`/observe` skills (Claude Code)** — `view`, `stats`, `status`, `start`, `stop`, `restart`,
+  `logs`, `debug` right from inside your Claude session.
 
 ## How it works
 
-**Hooks** fire on every Claude Code event (tool calls, prompts, stops, subagent lifecycle). `observe_cli.mjs` reads the raw event from stdin and dispatches through `hooks/scripts/lib/agents/<class>.mjs` — each agent class's `buildHookEvent()` builds the envelope (project metadata plus agent-class-aware flags like `meta.isNotification` / `meta.clearsNotification`) and the CLI POSTs it to the server. If the server needs additional data (like the session's human-readable slug), it responds with a request — the hook reads it from the local transcript file and sends it back.
+### The big picture
 
-**Server** receives raw events, extracts structural fields (type, tool name, agent ID), stores agent metadata (name, description, type, parentage), and saves everything in SQLite. Events are forwarded to WebSocket clients subscribed to the relevant session — each browser tab only receives events for the session it's viewing. The server tracks session status (active/stopped) but does not track agent status.
+```mermaid
+flowchart LR
+    subgraph Agents["AI agents on your machine"]
+        CC["Claude Code<br/>/ Codex"]
+        OC["OpenCode"]
+        HE["Hermes"]
+    end
+    subgraph Capture["Capture (fire-and-forget)"]
+        HK["hooks.json → hook.sh<br/>→ observe_cli.mjs"]
+        PL["OpenCode / Hermes plugins<br/>subscribe + translate"]
+    end
+    SRV["AgentWatcher server<br/>Hono API + SQLite<br/>port 4981"]
+    DB[("SQLite<br/>events · sessions<br/>agents · projects · filters")]
+    CLI["React dashboard<br/>EventStore + agent classes<br/>timeline · stream · stats"]
+    Agents --> HK --> SRV
+    Agents --> PL --> SRV
+    SRV --> DB
+    SRV ---|"WebSocket live events"| CLI
+    CLI ---|"REST initial load"| SRV
+```
 
-**Client** fetches events via REST API on initial load, then receives real-time updates via WebSocket (events are appended to the local cache — no refetching). All agent state (status, event counts, timing) is derived from the event stream. Tool events are deduped client-side (PreToolUse + PostToolUse merged into a single row). The emoji icon mapping and summary generation are editable config files.
+### What happens when you start a session
 
-### Dev vs Production
+1. **The agent emits events.** Claude Code/Codex fire lifecycle hooks (session start, prompt
+   submit, pre/post tool use, stop…) with a JSON payload on stdin. OpenCode publishes typed
+   events on its event bus (`session.created`, `session.tool.called`, `session.step.ended`, …).
+   Hermes fires plugin hooks.
 
-In dev mode, the client and server run as separate processes with separate ports.
+2. **Capture translates to one envelope.** Every path builds the same shape and POSTs it to
+   `POST /api/events`:
 
-In production or docker mode, the client is bundled and served by the server. Both the API and dashboard are served from the same process and port.
+   ```jsonc
+   {
+     "agentClass": "claude-code", // or "opencode", "codex", "hermes"
+     "sessionId": "…",
+     "agentId": "…", // agentId == sessionId for the main agent
+     "hookName": "PreToolUse", // or "session.tool.called" for OpenCode
+     "cwd": "/path/to/project",
+     "timestamp": 1798419235789,
+     "payload": {/* the raw event, sanitized */},
+     "_meta": { "session": { "slug": "…", "startCwd": "…" } },
+     "flags": { "resolveProject": true },
+   }
+   ```
+   - Claude/Codex: `.claude/settings.json` hook config → `hooks/scripts/hook.sh` →
+     `observe_cli.mjs`, which dispatches to `hooks/scripts/lib/agents/<class>.mjs` to build
+     the envelope (including agent-specific flags like notification triggers).
+   - OpenCode: the plugin subscribes only to a curated event list, injects enrichment it
+     observed earlier (tool **names** from `session.tool.input.started`, step **model/agent**
+     from `session.step.started`), truncates oversized payloads, and POSTs from a bounded
+     background queue — the agent loop never waits on the network.
+   - The Claude Code plugin path additionally auto-starts the server: an MCP server keeps a
+     Docker container running and heartbeats it (`/observe start|stop|restart` manage it).
 
-Both local dev and Docker flows default to using the same sqlite database in ./data. The database is auto created as needed.
+3. **The server stores, dedups, and routes — without knowing anything about agents.**
+   On each POST it:
+   - validates the envelope;
+   - dedups by a signature hash (same content within a 5-second bucket is one event);
+   - upserts the session (slug, `startCwd`, metadata — first write wins) and **resolves the
+     project**: an explicit `_meta.project.slug` wins, otherwise — only when the envelope
+     asks (`flags.resolveProject`) — it matches a sibling project by working directory,
+     otherwise the session stays _Unassigned_ until you move it;
+   - upserts the agent (its class is locked at first write);
+   - inserts the event into SQLite, then applies flags in order — clear notification →
+     start notification → stop session;
+   - broadcasts the event over WebSocket to clients viewing that session.
+
+4. **The client turns raw events into a story.** On load it fetches history over REST
+   (opting into `cwd`/`_meta` fields), then appends live WebSocket events — no refetching.
+   The `EventStore` looks up each agent's **agent class** and runs that class's
+   `processEvent`, which derives everything you see per event: icon, label, status
+   (running/completed/failed), one-line summary, search text, filter pills, turn grouping,
+   and dedup rules (e.g. a tool's result folds into its call row; OpenCode's
+   `session.step.ended` token totals fold into `session.step.started`).
+   Agent status (`active`/`stopped`) is likewise derived from the stream — e.g. Claude
+   Code's `Stop`/`SessionEnd`, OpenCode's execution-finished/idle, Hermes' session end.
+
+5. **Stats have two sources.** Claude Code and Codex keep JSONL transcripts on disk; their
+   token tool/commit numbers are parsed from there and merged with event-derived stats.
+   OpenCode and Hermes carry usage **in their events** (per-step token deltas + cost), so a
+   per-class stats provider computes everything from events alone — same UI, no transcript.
+
+This split is deliberate — the **three-layer contract**:
+
+| Layer   | Owns                                        | Never does                          |
+| ------- | ------------------------------------------- | ----------------------------------- |
+| Capture | Translating agent events into envelopes     | Knowing about the dashboard         |
+| Server  | Storage, dedup, project resolution, routing | Interpreting payloads or hook names |
+| Client  | Icons, statuses, grouping, summaries, stats | Storing anything of its own         |
+
+It's why OpenCode support needed **zero server changes**: a new capture plugin plus a new
+client agent class was the entire integration.
+
+### Components
+
+| Piece              | Where                                                          | What it does                                                                                                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hook CLI           | `hooks/scripts/` (`hook.sh`, `observe_cli.mjs`, `lib/agents/`) | Reads hook JSON from stdin, builds the envelope per agent class, POSTs it. Also the `observe` CLI (`start/stop/restart/logs/health/db-reset`).                                                                                                        |
+| MCP autostart      | `hooks/scripts/mcp_server.mjs`                                 | Keeps the Docker server alive while Claude Code runs the plugin.                                                                                                                                                                                      |
+| OpenCode plugin    | `.opencode/plugins/agent-watcher/`                             | Subscribes to curated OpenCode events, enriches + sanitizes, fire-and-forget POSTs.                                                                                                                                                                   |
+| Hermes plugin      | `.hermes/plugins/agent-watcher/`                               | Same idea for Hermes hooks, on a daemon worker thread.                                                                                                                                                                                                |
+| Server             | `app/server/src/`                                              | Hono HTTP + WebSocket API. Routes: events, sessions, projects, agents, filters, models/pricing, transcript-stats, admin. Services: project resolver, background-tick collapse. Storage: SQLite adapter (events, sessions, agents, projects, filters). |
+| Client             | `app/client/src/`                                              | React 19 + shadcn dashboard. `agents/` holds one class per agent (`claude-code`, `codex`, `hermes`, `opencode`, `default` fallback); `components/` the timeline, event stream, sidebar, and settings/stats modal; `lib/filters` the filter engine.    |
+| Transcript parsers | `app/server/src/transcript-parser/`                            | Claude Code JSONL + Codex rollout parsing for token/tool stats; models.dev pricing cache.                                                                                                                                                             |
+
+Dev vs production: in **dev** (`just dev`) client and server are separate processes
+(client :5174, API :4981, hot reload). In **production/Docker** the client bundle is built
+into the server image and both are served from one process on :4981.
+
+## Configuration
+
+The most-used variables (full list in [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md), source of
+truth in `hooks/scripts/lib/config.mjs` and `app/server/src/config.ts`):
+
+| Variable                               | Default            | Purpose                                                                    |
+| -------------------------------------- | ------------------ | -------------------------------------------------------------------------- |
+| `AGENT_WATCHER_SERVER_PORT`            | `4981`             | Server port (dev client: `AGENT_WATCHER_DEV_CLIENT_PORT`, default `5174`). |
+| `AGENT_WATCHER_LOCAL_DATA_ROOT`        | `~/.agent-watcher` | Where the SQLite DB and logs live.                                         |
+| `AGENT_WATCHER_PROJECT_SLUG`           | _(auto)_           | Project slug reported by the hook CLI.                                     |
+| `AGENT_WATCHER_AGENT_CLASS`            | `claude-code`      | Which agent class the hook CLI dispatches to (`codex`, …).                 |
+| `AGENT_WATCHER_NOTIFICATION_ON_EVENTS` | `Notification`     | Hook events that ring the bell; `""` disables.                             |
+| `AGENT_WATCHER_RUNTIME`                | `docker`           | `docker` \| `local` \| `dev` server runtime.                               |
+| `OPENCODE_AGENT_WATCHER_URL`           | _(unset = inert)_  | OpenCode plugin: AgentWatcher base URL.                                    |
+| `HERMES_AGENT_WATCHER_URL`             | _(unset = inert)_  | Hermes plugin: AgentWatcher base URL.                                      |
+
+## Data location & privacy
+
+- DB and logs live under `~/.agent-watcher/` (`data/observe.db`, `logs/`) — or under
+  `$CLAUDE_PLUGIN_DATA` (`~/.claude/plugins/data/agent-watcher-agent-watcher/`) when installed
+  as a Claude plugin. Override with `AGENT_WATCHER_LOCAL_DATA_ROOT`.
+- Everything runs **on your machine**: the server binds `127.0.0.1` by default, events never
+  leave it, and the only outbound call is fetching model pricing from models.dev
+  (cached 24h; disable with `AGENT_WATCHER_TRANSCRIPT_STATS=0`).
+
+## Development
+
+```bash
+just install   # install dependencies (server + client)
+just dev       # hot-reload dev: client :5174 + API :4981
+just test      # all tests (root scripts + server + client)
+just check     # tests + formatting + client build — run before every commit
+just fmt       # format source files
+just build     # build the Docker image locally
+just health    # check server health
+just db-reset  # delete the database (stops/restarts server)
+just --list    # every available command
+```
+
+Project layout:
+
+```text
+app/server/                 # Hono server: routes, services, SQLite, WebSocket
+app/client/                 # React 19 dashboard (agent classes, timeline, stats)
+hooks/                      # Claude Code plugin hooks + observe CLI + MCP autostart
+.opencode/plugins/agent-watcher/   # OpenCode V2 plugin
+.hermes/plugins/agent-watcher/     # Hermes plugin
+skills/                     # /observe skills for Claude Code
+.claude-plugin/             # Plugin + marketplace manifests
+scripts/                    # Release tooling
+test/                       # Root-level tests (hook scripts, OpenCode plugin)
+docs/                       # Environment reference, plans/specs, screenshots
+justfile                    # All dev tasks (source of truth — prefer over npm)
+```
+
+TypeScript throughout, kebab-case file names, Conventional Commits. Worktrees need their own
+`.env` with unique ports — see [`docs/DEVELOPMENT.md`](./docs/DEVELOPMENT.md).
 
 ## Troubleshooting
 
-**Docker not running?**
+| Problem                          | Fix                                                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server not running               | `/observe start` in Claude, or `just start` from a clone                                                                                                              |
+| Docker not running               | Start Docker Desktop/daemon, then start the server again                                                                                                              |
+| Port conflict on 4981            | Set `AGENT_WATCHER_SERVER_PORT=<port>` in `.env`                                                                                                                      |
+| Plugin not capturing events      | `/observe debug` in Claude — checks server health, Docker logs, MCP/CLI logs                                                                                          |
+| OpenCode/Hermes sessions missing | Plugin is inert without its URL env var — check `OPENCODE_AGENT_WATCHER_URL` / `HERMES_AGENT_WATCHER_URL` and that the server is running                              |
+| No token stats for a session     | Claude/Codex stats need their transcript dirs readable (see `AGENT_WATCHER_TRANSCRIPT_*` in `docs/ENVIRONMENT.md`); OpenCode/Hermes compute from events automatically |
+| WebSocket "Disconnected"         | The client auto-reconnects every 3s; events during the gap are refetched on reconnect                                                                                 |
+| Database issues                  | `just db-reset` deletes and recreates the DB on next start                                                                                                            |
 
-The plugin requires Docker to run the server. Make sure Docker Desktop (or the Docker daemon) is running, then restart Claude Code.
+## Acknowledgements
 
-**Port 4981 in use?**
+AgentWatcher started life as **Agents Observe** by [simple10](https://github.com/simple10/agents-observe),
+then grew OpenCode support and a full rename. Grateful for the original work — see that repo to
+pull upstream fixes (`git pull upstream main` works here too, `upstream` is pre-configured if
+you cloned this working copy).
 
-The server auto-assigns a free port if 4981 is taken. To explicitly set a port, add `AGENT_WATCHER_SERVER_PORT=<port>` to your environment or `.env` file.
+Related projects that inspired or complement AgentWatcher:
 
-**Plugin not capturing events?**
-
-Run `/observe debug` to diagnose. It checks server health, Docker container logs, MCP logs, and CLI logs. You can also run `/observe status` for a quick health check.
-
-**Events not appearing in the dashboard?**
-
-1. **Is the server running?** Run `just health` to check.
-2. **Is the hook script configured?** Copy the hooks from `.claude/settings.json` into your project's settings.
-3. **Is `AGENT_WATCHER_PROJECT_SLUG` set?** If `AGENT_WATCHER_PROJECT_SLUG` is not set, the project is auto-detected from the session transcript path.
-4. **Can the hook reach the server?** Run `just test-event` — if the event appears in the dashboard, the server is reachable.
-
-**WebSocket disconnected?**
-
-The client reconnects automatically every 3 seconds if the WebSocket connection drops. You'll see "Disconnected" in the sidebar footer. Events received during reconnection will appear once the connection is restored and the events are refetched.
-
-**Database issues?**
-
-Run `just db-reset` to delete the SQLite database and start fresh (stops the server, deletes the db, restarts). The database is auto-created on the next server start.
-
-## ROADMAP
-
-- [ ] Add support for Codex
-- [ ] Add support for OpenClaw
-- [ ] Add support for pi-code agents
-
---
-
-## Reference
-
-- [Claude Hooks](https://code.claude.com/docs/en/hooks.md) - official list of currently supported hooks
-
-## Related Projects
-
-- [Agent Super Spy](https://github.com/simple10/agent-super-spy) - full observability stack for agents, can be run locally or remotely
-- [Multi-Agent Observability System](https://github.com/disler/claude-code-hooks-multi-agent-observability) - inspired this project
-- [Claude DevTools](https://github.com/matt1398/claude-devtools) - visualization for claude session files, requires running on local machine
+- [Agent Super Spy](https://github.com/simple10/agent-super-spy) — full observability stack for agents, local or remote
+- [Multi-Agent Observability System](https://github.com/disler/claude-code-hooks-multi-agent-observability) — inspired the original project
+- [Claude DevTools](https://github.com/matt1398/claude-devtools) — visualization for Claude session files
 
 ## License
 
-MIT
+MIT — see [LICENSE](./LICENSE).
+
+## Reference
+
+- [Claude Code Hooks](https://code.claude.com/docs/en/hooks.md) — official hook list
+- [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md) — every environment variable
+- [`docs/DEVELOPMENT.md`](./docs/DEVELOPMENT.md) — architecture notes, worktrees, testing
