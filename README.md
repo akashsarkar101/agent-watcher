@@ -54,8 +54,9 @@ agent-class-agnostic and the client renders each agent's events with its own rul
 
 ## Prerequisites
 
-- [Docker](https://www.docker.com/) — the server runs as a container
-- [Node.js](https://nodejs.org/) — hook scripts and plugins run via `node`
+- [Docker](https://www.docker.com/) — for the container server (`just start`); not needed for the local server (`just start-local`, Node only)
+- [Node.js](https://nodejs.org/) — hook scripts and plugins run via `node`; also runs the local server
+- [just](https://github.com/casey/just) — task runner for the `just …` commands below
 - Bash — hooks use a fast fire-and-forget shell script
 
 ## Quick start
@@ -82,28 +83,63 @@ open http://localhost:4981
 
 ### OpenCode
 
-OpenCode ships its own plugin with this repo — copy it, point it at your server, done:
+OpenCode ships its own plugin with this repo — copy it into **your** project, point it at
+your server, done. You need two folders: the AgentWatcher clone (runs the server) and your
+own project (where the plugin goes).
 
 ```bash
-# 1. Start the AgentWatcher server (from a clone of this repo, see below)
-just start          # serves the dashboard + API on http://localhost:4981
+# 1. Terminal A — start the AgentWatcher server from a clone of this repo
+git clone https://github.com/akashsarkar101/agent-watcher.git
+cd agent-watcher
+just start          # Docker: dashboard + API on http://localhost:4981
+# …or without Docker (Node only, runs in the foreground — Ctrl+C stops it):
+just start-local    # ignore npm/Vite warnings; wait for "Starting server on http://localhost:4981"
 
-# 2. Install the plugin into your project (or globally)
+# 2. Terminal B — install the plugin into YOUR project (not the clone above)
+cd ~/my-project     # example: adjust to your project folder
 mkdir -p .opencode/plugins
-cp -R .opencode/plugins/agent-watcher .opencode/plugins/
-#    …or globally: ~/.config/opencode/plugins/agent-watcher/
-
-# 3. Configure it (env vars, or plugin options in opencode.json)
-export OPENCODE_AGENT_WATCHER_URL=http://localhost:4981
-
-# 4. Run OpenCode — sessions now stream into the dashboard
-opencode
+cp -R ~/agent-watcher/.opencode/plugins/agent-watcher .opencode/plugins/
+#    …or globally: copy it to ~/.config/opencode/plugins/agent-watcher/
 ```
+
+Then create `opencode.json` in your project root (`~/my-project/opencode.json`) with the
+server URL as a plugin option — this is the reliable configuration:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "./.opencode/plugins/agent-watcher",
+      "options": { "url": "http://localhost:4981" }
+    }
+  ]
+}
+```
+
+```bash
+# 3. Run OpenCode in your project — sessions now stream into the dashboard
+opencode
+#    Send a prompt and run a tool, then open http://localhost:4981,
+#    expand your project in the sidebar, and click the session.
+```
+
+> **Why not just the env var?** `OPENCODE_AGENT_WATCHER_URL=http://localhost:4981` also
+> works, but only if it is set *before* the plugin first loads for that project (e.g. in
+> the terminal that starts OpenCode). If you already ran OpenCode in the project without
+> it, the already-loaded plugin stays inert until it reloads — use the `opencode.json`
+> options above (they reload on save), or restart the OpenCode service with the variable
+> set. Sessions from before the plugin was installed/configured never appear.
+
+Stop the server with Ctrl+C (local mode) or `just stop` (Docker). Data persists across
+restarts in `~/.agent-watcher/data/` — and Docker and local mode share that same host
+data directory, so history survives switching between them.
 
 The plugin is **fire-and-forget**: it subscribes to a curated subset of OpenCode events
 (session lifecycle, execution, steps, tools, prompts, compaction, permissions — never token
 deltas or stream noise), translates and sanitizes them, and POSTs them in the background.
-If the server is down, OpenCode never notices. Without the URL env var, the plugin is inert.
+If the server is down, OpenCode never notices. Without a URL (option or env var), the
+plugin is inert.
 Full details: [`.opencode/plugins/agent-watcher/README.md`](./.opencode/plugins/agent-watcher/README.md).
 
 ### Codex
@@ -141,6 +177,8 @@ cd agent-watcher
 
 just install   # install all dependencies (server + client)
 just start     # start the server via Docker
+# — or without Docker (Node only; Ctrl+C stops it):
+just start-local
 # — or for development with hot reload:
 just dev       # client on http://localhost:5174, API on http://localhost:4981
 ```
@@ -348,10 +386,10 @@ TypeScript throughout, kebab-case file names, Conventional Commits. Worktrees ne
 | Problem                          | Fix                                                                                                                                                                   |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server not running               | `/observe start` in Claude, or `just start` from a clone                                                                                                              |
-| Docker not running               | Start Docker Desktop/daemon, then start the server again                                                                                                              |
+| Docker not running               | Start Docker Desktop/daemon, then start the server again — or skip Docker entirely with `just start-local` (Node only)                                                |
 | Port conflict on 4981            | Set `AGENT_WATCHER_SERVER_PORT=<port>` in `.env`                                                                                                                      |
 | Plugin not capturing events      | `/observe debug` in Claude — checks server health, Docker logs, MCP/CLI logs                                                                                          |
-| OpenCode/Hermes sessions missing | Plugin is inert without its URL env var — check `OPENCODE_AGENT_WATCHER_URL` / `HERMES_AGENT_WATCHER_URL` and that the server is running                              |
+| OpenCode/Hermes sessions missing | Plugin is inert without a URL — for OpenCode check the `plugins` options in `opencode.json` (preferred) or `OPENCODE_AGENT_WATCHER_URL` set *before* first load, plus that the server is running; for Hermes check `HERMES_AGENT_WATCHER_URL` |
 | No token stats for a session     | Claude/Codex stats need their transcript dirs readable (see `AGENT_WATCHER_TRANSCRIPT_*` in `docs/ENVIRONMENT.md`); OpenCode/Hermes compute from events automatically |
 | WebSocket "Disconnected"         | The client auto-reconnects every 3s; events during the gap are refetched on reconnect                                                                                 |
 | Database issues                  | `just db-reset` deletes and recreates the DB on next start                                                                                                            |

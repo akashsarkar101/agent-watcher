@@ -14,21 +14,28 @@ timeout. A missing or hung backend is invisible to OpenCode.
 
 ## Install
 
-Copy this directory into your project's (or global config's) plugins
-folder so `index.ts` is auto-discovered:
+Copy this directory from your AgentWatcher clone into your project's
+plugins folder so `index.ts` is auto-discovered:
 
 ```bash
+# Run this in YOUR project (not in the AgentWatcher clone).
+# Adjust the source path to wherever you cloned agent-watcher:
+cd ~/my-project
 mkdir -p .opencode/plugins
-cp -R .opencode/plugins/agent-watcher .opencode/plugins/
+cp -R ~/agent-watcher/.opencode/plugins/agent-watcher .opencode/plugins/
 ```
 
-Global install: `~/.config/opencode/plugins/agent-watcher/`.
+Global install: copy the directory to `~/.config/opencode/plugins/agent-watcher/`
+instead (then put the `opencode.json` below in `~/.config/opencode/`, with an
+absolute `package` path).
 
-Alternatively reference it from your `opencode.json`:
+Alternatively — or additionally, to pass options — reference it from your
+project's `opencode.json`:
 
 ```jsonc
 {
-  "plugin": [
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
     { "package": "./.opencode/plugins/agent-watcher", "options": { "url": "http://localhost:4981" } }
   ]
 }
@@ -36,11 +43,17 @@ Alternatively reference it from your `opencode.json`:
 
 ## Configure
 
-Via plugin options (preferred) or environment variables:
+Via plugin options (preferred, see above) or environment variables:
 
 ```bash
 OPENCODE_AGENT_WATCHER_URL=http://localhost:4981
 ```
+
+> Env-var caveat: the variable must be present when the plugin *first loads*
+> for a project. If OpenCode already ran in the project without it, the
+> already-loaded plugin stays inert — use the `opencode.json` options (they
+> reload on save) or restart the OpenCode service with the variable set
+> (`opencode service restart`).
 
 | Option (env) | Default | Purpose |
 | --- | --- | --- |
@@ -51,7 +64,8 @@ OPENCODE_AGENT_WATCHER_URL=http://localhost:4981
 | `maxChars` (`OPENCODE_AGENT_WATCHER_MAX_CHARS`) | `12000` | Per-string truncation cap when sanitizing payloads. |
 | `debug` (`OPENCODE_AGENT_WATCHER_DEBUG`) | `false` | Log drops/failures to the console. |
 
-The backend must already be running (`just start` / `/observe start`).
+The backend must already be running (`just start` in Docker, `just start-local`
+without Docker, or `/observe start` from Claude Code).
 
 ## What gets sent
 
@@ -116,8 +130,8 @@ backend was reachable) simply have no rows.
 
 ## Disable
 
-Remove the plugin directory / config entry, or unset
-`OPENCODE_AGENT_WATCHER_URL` — the plugin is inert without a URL.
+Remove the plugin directory / config entry, or remove the `url` option /
+unset `OPENCODE_AGENT_WATCHER_URL` — the plugin is inert without a URL.
 
 ## Why fire-and-forget?
 

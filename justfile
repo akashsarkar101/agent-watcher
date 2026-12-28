@@ -34,7 +34,7 @@ start:
 
 # Start the server locally without docker
 start-local:
-    npm run start
+    AGENT_WATCHER_RUNTIME=local npm run start
 
 # Stop server
 stop:
