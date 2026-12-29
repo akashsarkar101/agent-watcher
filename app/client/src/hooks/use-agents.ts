@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
+import { OpenCodeAgentTracker } from '@/lib/opencode-agent'
 import type { Agent, ServerAgent, ParsedEvent } from '@/types'
 
 // Module-level dedup — shared across all useAgents instances so multiple
@@ -29,7 +30,7 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
   // Parent derivation: PostToolUse with toolName=Agent declares
   // tool_response.agentId as a child of event.agentId. Server no longer
   // tracks this; per spec Layer 3 derives hierarchy from events.
-  const { agentStats, parentMap } = useMemo(() => {
+  const { agentStats, parentMap, ocTracker } = useMemo(() => {
     const stats = new Map<
       string,
       {
@@ -38,10 +39,13 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
         lastEventAt: number
         lastStoppedAt: number // timestamp of last stop signal, 0 if never
         cwd: string | null
+        rawAgentId: string
+        agentName: string | null
       }
     >()
     const parents = new Map<string, string>() // childAgentId -> parentAgentId
-    if (!events) return { agentStats: stats, parentMap: parents }
+    const ocTracker = new OpenCodeAgentTracker()
+    if (!events) return { agentStats: stats, parentMap: parents, ocTracker }
     const stopSubtypes = new Set([
       'Stop',
       'SessionEnd',
@@ -57,7 +61,12 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
       'session.archived',
     ])
     for (const e of events) {
-      let s = stats.get(e.agentId)
+      const p = e.payload as Record<string, unknown> | null | undefined
+      // OpenCode stamps agentId=sessionId for every agent in the session;
+      // split stats by the executing agent in step payloads (see
+      // lib/opencode-agent). Non-OpenCode events attribute to the raw id.
+      const attr = ocTracker.attribute(e.agentId, e.hookName ?? '', p)
+      let s = stats.get(attr.effectiveId)
       if (!s) {
         s = {
           eventCount: 0,
@@ -65,10 +74,12 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
           lastEventAt: e.timestamp,
           lastStoppedAt: 0,
           cwd: null,
+          rawAgentId: e.agentId,
+          agentName: attr.agentName,
         }
-        stats.set(e.agentId, s)
+        stats.set(attr.effectiveId, s)
       }
-      const p = e.payload as Record<string, unknown> | null | undefined
+      if (!s.agentName && attr.agentName) s.agentName = attr.agentName
       if (!s.cwd) {
         // Claude Code carries payload.cwd; OpenCode carries the envelope
         // cwd (WS/fields) or payload.location.directory on session.created.
@@ -110,7 +121,7 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
         }
       }
     }
-    return { agentStats: stats, parentMap: parents }
+    return { agentStats: stats, parentMap: parents, ocTracker }
   }, [events])
 
   // Side effect: for every agentId seen in events but not present in
@@ -129,6 +140,7 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
     const serverIds = new Set<string>()
     for (const a of serverAgents) serverIds.add(a.id)
     for (const agentId of agentStats.keys()) {
+      if (agentId.includes('::')) continue // OpenCode pseudo-agent; raw id is known server-side
       if (serverIds.has(agentId)) continue
       if (pendingFetches.has(agentId)) continue
       pendingFetches.add(agentId)
@@ -165,21 +177,36 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
     if (serverAgents) for (const a of serverAgents) serverMap.set(a.id, a)
     const result: Agent[] = []
     for (const [agentId, s] of agentStats) {
-      const server = serverMap.get(agentId)
+      const rawAgentId = s.rawAgentId
+      const server = serverMap.get(rawAgentId)
+      const isPseudo = agentId !== rawAgentId
+      const agentName = s.agentName ?? ocTracker.defaultName(rawAgentId)
       let parentAgentId: string | null = parentMap.get(agentId) ?? null
-      if (!parentAgentId && sessionId && agentId !== sessionId) {
+      if (isPseudo) {
+        parentAgentId = rawAgentId
+      } else if (!parentAgentId && sessionId && agentId !== sessionId) {
         parentAgentId = sessionId
+      }
+      // OpenCode within-session agents: exactly one executes now (the last
+      // step's agent); between turns the session default is the active one.
+      let status: Agent['status'] =
+        s.lastStoppedAt >= s.lastEventAt ? 'stopped' : 'active'
+      if (ocTracker.sawOpencode(rawAgentId)) {
+        status = ocTracker.isTerminal(rawAgentId)
+          ? 'stopped'
+          : agentName === ocTracker.activeAgentName(rawAgentId)
+            ? 'active'
+            : 'stopped'
       }
       result.push({
         id: agentId,
         sessionId: sessionId || '',
         parentAgentId,
         description: server?.description ?? null,
-        name: server?.name ?? null,
-        agentType: server?.agentType ?? null,
+        name: isPseudo ? agentName : (server?.name ?? agentName ?? null),
+        agentType: isPseudo ? agentName : (server?.agentType ?? agentName ?? null),
         agentClass: server?.agentClass ?? null,
-        // Agent is stopped if the last stop signal came after or at the last activity
-        status: s.lastStoppedAt >= s.lastEventAt ? 'stopped' : 'active',
+        status,
         eventCount: s.eventCount,
         firstEventAt: s.firstEventAt,
         lastEventAt: s.lastEventAt,
@@ -187,5 +214,5 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
       })
     }
     return result
-  }, [agentStats, parentMap, serverAgents, sessionId])
+  }, [agentStats, parentMap, serverAgents, sessionId, ocTracker])
 }

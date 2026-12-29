@@ -2,6 +2,7 @@
 
 import { applyFilters } from '@/lib/filters/matcher'
 import { passesAllFilter } from '@/lib/filters/all-filter'
+import { opencodePayloadAgent, opencodePseudoAgentId } from '@/lib/opencode-agent'
 import type { RawEvent, EnrichedEvent, EventStatus, ProcessingContext } from '../types'
 import {
   opencodeIconId,
@@ -36,6 +37,32 @@ const TURN_END_HOOKS = new Set([
 export function processEvent(raw: RawEvent, ctx: ProcessingContext): { event: EnrichedEvent } {
   const payload = (raw.payload ?? {}) as Record<string, unknown>
   const hookName = raw.hookName
+
+  // Within-session agent attribution: the plugin stamps agentId=sessionId
+  // for every agent, but step payloads carry the executing agent. Track
+  // the default (session.created / first step) and current agents via
+  // pending-group slots so non-default agents get pseudo ids matching
+  // useAgents (see lib/opencode-agent).
+  const payloadAgent = opencodePayloadAgent(payload)
+  const isStep = hookName === 'session.step.started' || hookName === 'session.step.ended'
+  const defaultKey = `ocdefault:${raw.agentId}`
+  const currentKey = `occurrent:${raw.agentId}`
+  let defaultAgent = ctx.getPendingGroup(defaultKey)
+  let currentAgent = ctx.getPendingGroup(currentKey)
+  if (hookName === 'session.created' && payloadAgent && !defaultAgent) {
+    defaultAgent = payloadAgent
+    ctx.setPendingGroup(defaultKey, payloadAgent)
+  }
+  if (isStep && payloadAgent) {
+    if (!defaultAgent) {
+      defaultAgent = payloadAgent
+      ctx.setPendingGroup(defaultKey, payloadAgent)
+    }
+    currentAgent = payloadAgent
+    ctx.setPendingGroup(currentKey, payloadAgent)
+  }
+  const effectiveAgentName = isStep && payloadAgent ? payloadAgent : (currentAgent ?? defaultAgent)
+  const effectiveAgentId = opencodePseudoAgentId(raw.agentId, effectiveAgentName, defaultAgent)
   const toolName = opencodeToolName(payload)
   const summary = opencodeSummary(hookName, payload)
   const passesAll = passesAllFilter(raw, toolName, ctx.compiledFilters)
@@ -172,7 +199,7 @@ export function processEvent(raw: RawEvent, ctx: ProcessingContext): { event: En
 
   const enriched: EnrichedEvent = {
     id: raw.id,
-    agentId: raw.agentId,
+    agentId: effectiveAgentId,
     hookName,
     timestamp: raw.timestamp,
     toolName,
