@@ -46,13 +46,13 @@ export function useAgents(sessionId: string | null, events: ParsedEvent[] | unde
       'Stop',
       'SessionEnd',
       'stop_hook_summary',
-      // OpenCode: a completed/failed/interrupted execution (or idle)
-      // marks the agent stopped until the next event; deleted/archived
-      // are terminal.
-      'session.execution.succeeded',
-      'session.execution.failed',
-      'session.execution.interrupted',
-      'session.idle',
+      // OpenCode: only deleted/archived are terminal — the same events
+      // the plugin flags `stopsSession`, which is what ends the session
+      // server-side. Per-turn ends (execution.succeeded/failed/
+      // interrupted, session.idle) must NOT stop the agent: between
+      // turns the agent is idle but the session is live, and marking it
+      // stopped made the Agents list disagree with the timeline dots
+      // and the sidebar's active session dot.
       'session.deleted',
       'session.archived',
     ])

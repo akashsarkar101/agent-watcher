@@ -86,6 +86,7 @@ router.get('/projects/:id/sessions', async (c) => {
     metadata: r.metadata ? JSON.parse(r.metadata) : null,
     agentCount: r.agent_count,
     eventCount: r.event_count,
+    lastHookName: r.last_hook_name ?? null,
     lastActivity: r.last_activity,
     agentClasses:
       typeof r.agent_classes === 'string' && r.agent_classes

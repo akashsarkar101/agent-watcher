@@ -1,6 +1,8 @@
 import { useState, useMemo, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useEvents } from '@/hooks/use-events'
 import { useAgents } from '@/hooks/use-agents'
+import { api } from '@/lib/api-client'
 import { useUIStore } from '@/stores/ui-store'
 import { getAgentDisplayName, buildAgentColorMap, getAgentColorById } from '@/lib/agent-utils'
 import { AgentLabel } from '@/components/shared/agent-label'
@@ -18,7 +20,7 @@ import {
   CommandItem,
   CommandSeparator,
 } from '@/components/ui/command'
-import { Bot, Check, ChevronDown, X, Users, Copy } from 'lucide-react'
+import { Bot, Check, ChevronDown, X, Users, Copy, ArrowUpRight } from 'lucide-react'
 import type { Agent } from '@/types'
 
 function formatRuntime(agent: Agent): string {
@@ -38,20 +40,91 @@ function formatStartTime(ts: number): string {
   })
 }
 
+/** Last-hook values that mean a child (subagent) session is done for now. */
+const CHILD_DONE_HOOKS = new Set([
+  'session.execution.succeeded',
+  'session.execution.failed',
+  'session.execution.interrupted',
+  'session.idle',
+  'session.deleted',
+  'session.archived',
+  'SessionEnd',
+])
+
 export function AgentCombobox() {
-  const { selectedSessionId, selectedAgentIds, toggleAgentId, setSelectedAgentIds } = useUIStore()
+  const {
+    selectedSessionId,
+    selectedProjectId,
+    selectedProjectSlug,
+    selectedAgentIds,
+    toggleAgentId,
+    setSelectedAgentIds,
+    openSession,
+  } = useUIStore()
   const { data: events } = useEvents(selectedSessionId)
   const agents = useAgents(selectedSessionId, events)
   const [open, setOpen] = useState(false)
   const snapshotRef = useRef<Agent[]>([])
+
+  // OpenCode-style subagents run as child *sessions* (metadata.parentID),
+  // so they never appear in this session's events/agents. Surface them as
+  // agents under Main. The client only subscribes to the selected session
+  // over WS, so child status (activity + last hook) comes from polling the
+  // session list every 5s while a session is being viewed.
+  const { data: siblingSessions } = useQuery({
+    queryKey: ['session-children', selectedProjectId ?? 'recent'],
+    queryFn: () =>
+      selectedProjectId ? api.getSessions(selectedProjectId) : api.getRecentSessions(200),
+    enabled: !!selectedSessionId,
+    refetchInterval: 5000,
+  })
+
+  const childAgents = useMemo<Agent[]>(() => {
+    if (!selectedSessionId || !siblingSessions) return []
+    const result: Agent[] = []
+    for (const s of siblingSessions) {
+      const meta = (s.metadata ?? {}) as Record<string, unknown>
+      if (s.id === selectedSessionId || meta.parentID !== selectedSessionId) continue
+      const agentName = typeof meta.agent === 'string' ? meta.agent : null
+      const title = typeof meta.title === 'string' ? meta.title : null
+      result.push({
+        id: s.id,
+        sessionId: selectedSessionId,
+        parentAgentId: selectedSessionId,
+        name: s.slug ?? agentName,
+        description: title,
+        agentType: agentName,
+        agentClass: s.agentClasses?.[0] ?? null,
+        // Subagent sessions are one-shot: a per-turn end hook as the last
+        // event means it finished (grey dot); anything else is still
+        // working. stoppedAt (deleted/archived) is terminal.
+        status:
+          s.stoppedAt || (s.lastHookName && CHILD_DONE_HOOKS.has(s.lastHookName))
+            ? 'stopped'
+            : 'active',
+        eventCount: s.eventCount ?? 0,
+        firstEventAt: s.startedAt ?? null,
+        lastEventAt: s.lastActivity ?? s.startedAt ?? null,
+        cwd: s.startCwd ?? null,
+      })
+    }
+    return result
+  }, [selectedSessionId, siblingSessions])
+
+  const childIds = useMemo(() => new Set(childAgents.map((a) => a.id)), [childAgents])
+  const childSessionById = useMemo(
+    () => new Map((siblingSessions ?? []).map((s) => [s.id, s])),
+    [siblingSessions],
+  )
+  const allAgents = useMemo(() => [...agents, ...childAgents], [agents, childAgents])
 
   // Snapshot the sorted order when the popover opens so it doesn't
   // re-sort while the user is browsing
   const sortedAgents = useMemo(() => {
     if (!open) return snapshotRef.current
 
-    const main = agents.filter((a) => !a.parentAgentId)
-    const subs = agents
+    const main = allAgents.filter((a) => !a.parentAgentId)
+    const subs = allAgents
       .filter((a) => a.parentAgentId)
       .sort((a, b) => {
         // Active first
@@ -65,12 +138,12 @@ export function AgentCombobox() {
     snapshotRef.current = sorted
     return sorted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, agents])
+  }, [open, allAgents])
 
-  const agentColorMap = useMemo(() => buildAgentColorMap(agents), [agents])
-  const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents])
+  const agentColorMap = useMemo(() => buildAgentColorMap(allAgents), [allAgents])
+  const agentMap = useMemo(() => new Map(allAgents.map((a) => [a.id, a])), [allAgents])
 
-  const activeCount = agents.filter((a) => a.status === 'active').length
+  const activeCount = allAgents.filter((a) => a.status === 'active').length
   const selectedAgents = agents.filter((a) => selectedAgentIds.includes(a.id))
 
   return (
@@ -124,29 +197,49 @@ export function AgentCombobox() {
                 </CommandItem>
               </CommandGroup>
               <CommandSeparator />
-              <CommandGroup heading={`${agents.length} agents`}>
+              <CommandGroup heading={`${allAgents.length} agents`}>
                 {sortedAgents.map((agent) => {
                   const isSelected = selectedAgentIds.includes(agent.id)
                   const isMain = !agent.parentAgentId
+                  // Child-session subagents live in their own session —
+                  // selecting one opens it instead of filtering this session's events.
+                  const isChild = childIds.has(agent.id)
                   const agentColor = getAgentColorById(agent.id, agentColorMap)
 
                   return (
                     <CommandItem
                       key={agent.id}
                       value={agent.id}
-                      onSelect={() => toggleAgentId(agent.id)}
+                      title={isChild ? 'Open subagent session' : undefined}
+                      onSelect={() => {
+                        if (isChild) {
+                          const child = childSessionById.get(agent.id)
+                          openSession(
+                            child?.projectId ?? selectedProjectId,
+                            child?.projectSlug ?? selectedProjectSlug,
+                            agent.id,
+                          )
+                          setOpen(false)
+                        } else {
+                          toggleAgentId(agent.id)
+                        }
+                      }}
                       className="text-xs gap-2 items-start"
                     >
-                      <div
-                        className={cn(
-                          'flex items-center justify-center h-4 w-4 rounded border shrink-0 mt-0.5',
-                          isSelected
-                            ? 'bg-primary border-primary text-primary-foreground'
-                            : 'border-muted-foreground/30',
-                        )}
-                      >
-                        {isSelected && <Check className="h-3 w-3" />}
-                      </div>
+                      {isChild ? (
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 mt-0.5 text-muted-foreground" />
+                      ) : (
+                        <div
+                          className={cn(
+                            'flex items-center justify-center h-4 w-4 rounded border shrink-0 mt-0.5',
+                            isSelected
+                              ? 'bg-primary border-primary text-primary-foreground'
+                              : 'border-muted-foreground/30',
+                          )}
+                        >
+                          {isSelected && <Check className="h-3 w-3" />}
+                        </div>
+                      )}
                       <span
                         className={cn(
                           'h-2 w-2 shrink-0 rounded-full mt-1.5',

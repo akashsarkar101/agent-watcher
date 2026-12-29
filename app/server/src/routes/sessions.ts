@@ -40,6 +40,7 @@ function rowToRecentSession(r: any) {
     metadata: r.metadata ? JSON.parse(r.metadata) : null,
     agentCount: r.agent_count,
     eventCount: r.event_count,
+    lastHookName: r.last_hook_name ?? null,
     lastActivity: r.last_activity,
     agentClasses: parseAgentClasses(r.agent_classes),
   }

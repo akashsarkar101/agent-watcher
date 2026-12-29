@@ -37,6 +37,9 @@ export interface Session {
   stoppedAt: number | null
   metadata: Record<string, unknown> | null
   lastActivity: number | null
+  // hook_name of the session's most recent event (null when no events).
+  // Lets the Agents dropdown show child-session subagents' live state.
+  lastHookName?: string | null
   // Distinct agent_class values across every agent in the session (root +
   // subagents). Empty array for legacy sessions predating the column.
   agentClasses: string[]
@@ -113,6 +116,8 @@ export interface RecentSession {
   stoppedAt: number | null
   metadata: Record<string, unknown> | null
   lastActivity: number
+  // hook_name of the session's most recent event (null when no events).
+  lastHookName?: string | null
   agentClasses: string[]
   // Aggregate counts derived server-side via subqueries on the events
   // and agents tables. Both routes (`/sessions/recent` and

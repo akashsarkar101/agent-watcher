@@ -977,6 +977,12 @@ export class SqliteAdapter implements EventStore {
         `
       SELECT s.*,
         (SELECT COUNT(*) FROM events e WHERE e.session_id = s.id) AS event_count,
+        (
+          SELECT e.hook_name FROM events e
+          WHERE e.session_id = s.id
+          ORDER BY e.timestamp DESC, e.id DESC
+          LIMIT 1
+        ) AS last_hook_name,
         (SELECT COUNT(DISTINCT e.agent_id) FROM events e WHERE e.session_id = s.id) AS agent_count,
         (
           SELECT GROUP_CONCAT(DISTINCT a.agent_class)
@@ -1467,6 +1473,12 @@ export class SqliteAdapter implements EventStore {
         p.slug as project_slug,
         p.name as project_name,
         (SELECT COUNT(*) FROM events e WHERE e.session_id = s.id) AS event_count,
+        (
+          SELECT e.hook_name FROM events e
+          WHERE e.session_id = s.id
+          ORDER BY e.timestamp DESC, e.id DESC
+          LIMIT 1
+        ) AS last_hook_name,
         (SELECT COUNT(DISTINCT e.agent_id) FROM events e WHERE e.session_id = s.id) AS agent_count,
         (
           SELECT GROUP_CONCAT(DISTINCT a.agent_class)
