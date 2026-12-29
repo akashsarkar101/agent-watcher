@@ -1,8 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useEvents } from '@/hooks/use-events'
 import { useAgents } from '@/hooks/use-agents'
-import { api } from '@/lib/api-client'
+import { useChildSessionAgents } from '@/hooks/use-child-sessions'
 import { useUIStore } from '@/stores/ui-store'
 import { getAgentDisplayName, buildAgentColorMap, getAgentColorById } from '@/lib/agent-utils'
 import { AgentLabel } from '@/components/shared/agent-label'
@@ -40,17 +39,6 @@ function formatStartTime(ts: number): string {
   })
 }
 
-/** Last-hook values that mean a child (subagent) session is done for now. */
-const CHILD_DONE_HOOKS = new Set([
-  'session.execution.succeeded',
-  'session.execution.failed',
-  'session.execution.interrupted',
-  'session.idle',
-  'session.deleted',
-  'session.archived',
-  'SessionEnd',
-])
-
 export function AgentCombobox() {
   const {
     selectedSessionId,
@@ -68,54 +56,13 @@ export function AgentCombobox() {
 
   // OpenCode-style subagents run as child *sessions* (metadata.parentID),
   // so they never appear in this session's events/agents. Surface them as
-  // agents under Main. The client only subscribes to the selected session
-  // over WS, so child status (activity + last hook) comes from polling the
-  // session list every 5s while a session is being viewed.
-  const { data: siblingSessions } = useQuery({
-    queryKey: ['session-children', selectedProjectId ?? 'recent'],
-    queryFn: () =>
-      selectedProjectId ? api.getSessions(selectedProjectId) : api.getRecentSessions(200),
-    enabled: !!selectedSessionId,
-    refetchInterval: 5000,
-  })
-
-  const childAgents = useMemo<Agent[]>(() => {
-    if (!selectedSessionId || !siblingSessions) return []
-    const result: Agent[] = []
-    for (const s of siblingSessions) {
-      const meta = (s.metadata ?? {}) as Record<string, unknown>
-      if (s.id === selectedSessionId || meta.parentID !== selectedSessionId) continue
-      const agentName = typeof meta.agent === 'string' ? meta.agent : null
-      const title = typeof meta.title === 'string' ? meta.title : null
-      result.push({
-        id: s.id,
-        sessionId: selectedSessionId,
-        parentAgentId: selectedSessionId,
-        name: s.slug ?? agentName,
-        description: title,
-        agentType: agentName,
-        agentClass: s.agentClasses?.[0] ?? null,
-        // Subagent sessions are one-shot: a per-turn end hook as the last
-        // event means it finished (grey dot); anything else is still
-        // working. stoppedAt (deleted/archived) is terminal.
-        status:
-          s.stoppedAt || (s.lastHookName && CHILD_DONE_HOOKS.has(s.lastHookName))
-            ? 'stopped'
-            : 'active',
-        eventCount: s.eventCount ?? 0,
-        firstEventAt: s.startedAt ?? null,
-        lastEventAt: s.lastActivity ?? s.startedAt ?? null,
-        cwd: s.startCwd ?? null,
-      })
-    }
-    return result
-  }, [selectedSessionId, siblingSessions])
+  // agents under Main (shared hook also feeds their timeline lanes).
+  const { childAgents, childSessionById } = useChildSessionAgents(
+    selectedSessionId,
+    selectedProjectId,
+  )
 
   const childIds = useMemo(() => new Set(childAgents.map((a) => a.id)), [childAgents])
-  const childSessionById = useMemo(
-    () => new Map((siblingSessions ?? []).map((s) => [s.id, s])),
-    [siblingSessions],
-  )
   const allAgents = useMemo(() => [...agents, ...childAgents], [agents, childAgents])
 
   // Snapshot the sorted order when the popover opens so it doesn't

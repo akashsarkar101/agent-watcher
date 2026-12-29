@@ -37,6 +37,7 @@ import { getRangeMs, TIME_RANGE_KEYS } from '@/config/time-ranges'
 import { useUIStore } from '@/stores/ui-store'
 import { useEffectiveEvents } from '@/hooks/use-effective-events'
 import { useAgents } from '@/hooks/use-agents'
+import { useChildSessionTimeline } from '@/hooks/use-child-sessions'
 import { useProcessedEvents } from '@/agents/event-processing-context'
 import { useSessions } from '@/hooks/use-sessions'
 import { buildAgentColorMap, getAgentColorById, orderAgentLanes } from '@/lib/agent-utils'
@@ -105,12 +106,31 @@ export function ActivityTimeline() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  const flatAgents = useMemo(
-    () => orderAgentLanes(agents, selectedAgentIds),
-    [agents, selectedAgentIds],
+  // Child-session subagents (own sessions) get their own lanes too, fed by
+  // incrementally fetched child events (see hooks/use-child-sessions).
+  const { childAgents, childEvents } = useChildSessionTimeline(
+    effectiveSessionId,
+    selectedProjectId,
   )
 
-  const agentColorMap = useMemo(() => buildAgentColorMap(agents), [agents])
+  const allAgents = useMemo(() => {
+    const mains = agents.filter((a) => !a.parentAgentId)
+    const subs = [...agents.filter((a) => a.parentAgentId), ...childAgents].sort(
+      (a, b) => (a.firstEventAt ?? 0) - (b.firstEventAt ?? 0),
+    )
+    return [...mains, ...subs]
+  }, [agents, childAgents])
+
+  const flatAgents = useMemo(
+    () => orderAgentLanes(allAgents, selectedAgentIds),
+    [allAgents, selectedAgentIds],
+  )
+
+  // Same array order as the Agents dropdown so lane colors match the list.
+  const agentColorMap = useMemo(
+    () => buildAgentColorMap([...agents, ...childAgents]),
+    [agents, childAgents],
+  )
 
   const eventsByAgent = useMemo(() => {
     const map = new Map<string, EnrichedEvent[]>()
@@ -120,8 +140,19 @@ export function ActivityTimeline() {
       list.push(e)
       map.set(e.agentId, list)
     }
+    // Child events: within-child pseudo agents (::name suffix) collapse
+    // onto the child's own lane.
+    const childIds = new Set(childAgents.map((a) => a.id))
+    for (const e of childEvents) {
+      if (!e.displayTimeline) continue
+      const base = e.agentId.split('::')[0]
+      const key = childIds.has(base) ? base : e.agentId
+      const list = map.get(key) || []
+      list.push(e)
+      map.set(key, list)
+    }
     return map
-  }, [enrichedEvents])
+  }, [enrichedEvents, childEvents, childAgents])
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -293,7 +324,7 @@ export function ActivityTimeline() {
                   key={agent.id}
                   agent={agent}
                   parentAgent={
-                    agent.parentAgentId ? agents.find((a) => a.id === agent.parentAgentId) : null
+                    agent.parentAgentId ? allAgents.find((a) => a.id === agent.parentAgentId) : null
                   }
                   events={eventsByAgent.get(agent.id) || []}
                   allEvents={enrichedEvents}

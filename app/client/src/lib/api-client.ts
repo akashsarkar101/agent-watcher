@@ -117,6 +117,8 @@ export const api = {
       search?: string
       limit?: number
       offset?: number
+      /** Epoch ms floor — server returns only events after this (incremental polling). */
+      since?: number
       /** Opt-in `fields=` values for the events endpoint. Defaults to the
        *  full optional set so envelope cwd/_meta (OpenCode) survive the
        *  HTTP load path the same way WS broadcasts carry them. */
@@ -133,6 +135,7 @@ export const api = {
     if (filters?.search) params.set('search', filters.search)
     if (filters?.limit) params.set('limit', String(filters.limit))
     if (filters?.offset) params.set('offset', String(filters.offset))
+    if (filters?.since != null) params.set('since', String(filters.since))
     const qs = params.toString()
     return fetchJson<ParsedEvent[]>(
       `/sessions/${encodeURIComponent(sessionId)}/events${qs ? `?${qs}` : ''}`,
